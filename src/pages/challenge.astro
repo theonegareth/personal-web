@@ -1,0 +1,421 @@
+---
+import Base from "../layouts/Base.astro";
+
+const colours = [
+	{ value: "kuning", label: "Kuning" },
+	{ value: "hitam", label: "Hitam" },
+	{ value: "putih", label: "Putih" },
+];
+---
+
+<Base title="Kartu Tantangan" description="Isi tantanganmu, lalu tampilkan kartu layar penuh yang siap direkam kamera.">
+	<section class="hero" lang="id">
+		<div class="wrap slot-form-wrap">
+			<p class="eyebrow">Kartu tantangan</p>
+			<h1>Tantangan belajarmu, siap direkam</h1>
+			<p class="lede">Isi tantanganmu, tekan Tampilkan, lalu arahkan kamera ke layar laptop atau HP.</p>
+
+			<form id="slot-form" class="slot-form" autocomplete="off">
+				<label class="slot-field slot-wide">
+					<span>Mata kuliah / materi</span>
+					<input name="materi" required maxlength="60" placeholder="ANATOMI FISIOLOGI" />
+				</label>
+				<label class="slot-field">
+					<span>Jumlah halaman</span>
+					<input name="halaman" type="number" inputmode="numeric" min="1" max="99999" placeholder="697" />
+				</label>
+				<label class="slot-field">
+					<span>Jumlah hari</span>
+					<input name="hari" type="number" inputmode="numeric" min="1" max="999" placeholder="7" />
+				</label>
+				<label class="slot-field">
+					<span>Target nilai</span>
+					<input name="target" maxlength="8" placeholder="100" />
+				</label>
+				<label class="slot-field">
+					<span>Hari ke- <small>(opsional)</small></span>
+					<input name="ke" type="number" inputmode="numeric" min="1" max="999" placeholder="3" />
+				</label>
+				<label class="slot-field">
+					<span>Baris bawah <small>(opsional)</small></span>
+					<input name="footer" maxlength="40" placeholder="pelajarin.ai" />
+				</label>
+				<label class="slot-field">
+					<span>Kode afiliasi <small>(opsional)</small></span>
+					<input name="kode" maxlength="24" placeholder="ANWAR10" />
+				</label>
+				<fieldset class="slot-field slot-wide slot-colours">
+					<legend>Warna latar</legend>
+					{
+						colours.map((c, i) => (
+							<label class={`slot-swatch slot-bg-${c.value}`}>
+								<input type="radio" name="warna" value={c.value} checked={i === 0} />
+								<span>{c.label}</span>
+							</label>
+						))
+					}
+				</fieldset>
+				<div class="actions slot-wide">
+					<button type="submit" class="btn btn-primary">Tampilkan</button>
+					<button type="button" class="btn" id="slot-copy">Salin link</button>
+					<span id="slot-status" class="slot-status" role="status"></span>
+				</div>
+				<p class="slot-hint slot-wide">
+					Link menyimpan semua isian, jadi simpan atau bagikan untuk kembali di hari berikutnya. Tekan Esc atau
+					ketuk kartu untuk kembali ke formulir.
+				</p>
+			</form>
+		</div>
+	</section>
+
+	<div id="slot-card" class="slot-card slot-bg-kuning" hidden lang="id" aria-live="polite">
+		<p class="slot-day" data-slot="ke"></p>
+		<div class="slot-main">
+			<h2 class="slot-subject" data-slot="materi"></h2>
+			<p class="slot-line" data-slot="halaman"></p>
+			<p class="slot-line" data-slot="hari"></p>
+			<p class="slot-target" data-slot="target"></p>
+		</div>
+		<p class="slot-foot" data-slot="footer"></p>
+	</div>
+</Base>
+
+<script>
+	type Values = Record<string, string>;
+
+	const fields = ["materi", "halaman", "hari", "target", "ke", "footer", "kode", "warna"] as const;
+	const defaultFooter = "pelajarin.ai";
+
+	const form = document.getElementById("slot-form") as HTMLFormElement;
+	const card = document.getElementById("slot-card") as HTMLDivElement;
+	const status = document.getElementById("slot-status") as HTMLSpanElement;
+	const copyButton = document.getElementById("slot-copy") as HTMLButtonElement;
+	const slot = (name: string) => card.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+	let wakeLock: WakeLockSentinel | null = null;
+
+	const readForm = (): Values => {
+		const data = new FormData(form);
+		return Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
+	};
+
+	const fillForm = (params: URLSearchParams) => {
+		for (const name of fields) {
+			const value = params.get(name);
+			if (value === null) continue;
+			if (name === "warna") {
+				const radio = form.querySelector(`input[name="warna"][value="${CSS.escape(value)}"]`) as HTMLInputElement | null;
+				if (radio) radio.checked = true;
+			} else {
+				(form.elements.namedItem(name) as HTMLInputElement).value = value;
+			}
+		}
+	};
+
+	const linkFor = (values: Values) => {
+		const params = new URLSearchParams();
+		for (const name of fields) if (values[name]) params.set(name, values[name]);
+		const url = new URL(location.pathname, location.origin);
+		url.search = params.toString();
+		return url;
+	};
+
+	const setText = (name: string, text: string) => {
+		const el = slot(name);
+		el.textContent = text;
+		el.hidden = !text;
+	};
+
+	const fitSubject = () => {
+		const subject = slot("materi");
+		subject.style.fontSize = "";
+		let size = parseFloat(getComputedStyle(subject).fontSize);
+		const maxHeight = card.clientHeight * 0.36;
+		while (size > 16 && (subject.scrollWidth > subject.clientWidth || subject.offsetHeight > maxHeight)) {
+			size *= 0.92;
+			subject.style.fontSize = `${size}px`;
+		}
+	};
+
+	const render = (v: Values) => {
+		setText("materi", v.materi.toUpperCase());
+		setText("halaman", v.halaman ? `${v.halaman} Halaman` : "");
+		setText("hari", v.hari ? `${v.hari} Hari` : "");
+		setText("target", v.target);
+		setText("ke", v.ke ? (v.hari ? `Hari ${v.ke} dari ${v.hari}` : `Hari ke-${v.ke}`) : "");
+		const footer = v.footer || defaultFooter;
+		setText("footer", v.kode ? `${footer} · kode ${v.kode.toUpperCase()}` : footer);
+		card.className = `slot-card slot-bg-${v.warna || "kuning"}`;
+	};
+
+	const show = async (fullscreen: boolean) => {
+		render(readForm());
+		card.hidden = false;
+		document.documentElement.classList.add("slot-open");
+		fitSubject();
+		if (fullscreen && card.requestFullscreen && !document.fullscreenElement) {
+			await card.requestFullscreen().catch(() => undefined);
+		}
+		if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+	};
+
+	const hide = () => {
+		if (card.hidden) return;
+		card.hidden = true;
+		document.documentElement.classList.remove("slot-open");
+		if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+		wakeLock?.release().catch(() => undefined);
+		wakeLock = null;
+		const url = linkFor(readForm());
+		history.replaceState(null, "", url);
+	};
+
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		history.replaceState(null, "", linkFor(readForm()));
+		show(true);
+	});
+
+	copyButton.addEventListener("click", async () => {
+		if (!form.reportValidity()) return;
+		const url = linkFor(readForm()).href;
+		history.replaceState(null, "", url);
+		try {
+			await navigator.clipboard.writeText(url);
+			status.textContent = "Link disalin.";
+		} catch {
+			status.textContent = url;
+		}
+	});
+
+	card.addEventListener("click", hide);
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") hide();
+	});
+	document.addEventListener("fullscreenchange", () => {
+		if (!document.fullscreenElement) hide();
+	});
+	window.addEventListener("resize", () => {
+		if (!card.hidden) fitSubject();
+	});
+
+	const params = new URLSearchParams(location.search);
+	fillForm(params);
+	if (params.get("tampil") === "1" && readForm().materi) show(false);
+</script>
+
+<style>
+	.slot-form-wrap {
+		max-width: 44rem;
+	}
+
+	.slot-form {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+		gap: 1.1rem 1.25rem;
+	}
+
+	.slot-wide {
+		grid-column: 1 / -1;
+	}
+
+	.slot-field {
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+	}
+
+	.slot-field small {
+		font-size: 0.8em;
+	}
+
+	.slot-field input:not([type="radio"]) {
+		width: 100%;
+		padding: 0.65rem 0.8rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: var(--fg);
+		font: inherit;
+		font-size: 1.05rem;
+	}
+
+	.slot-field input:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
+	.slot-colours {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		padding: 0;
+		border: 0;
+	}
+
+	.slot-colours legend {
+		margin-bottom: 0.35rem;
+		padding: 0;
+	}
+
+	.slot-swatch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		border: 2px solid var(--border);
+		border-radius: 999px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.slot-swatch:has(input:checked) {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.slot-form button {
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.slot-status {
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+		overflow-wrap: anywhere;
+	}
+
+	.slot-hint {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+	}
+
+	.slot-bg-kuning {
+		--slot-bg: #ffc21a;
+		--slot-fg: #1a1408;
+	}
+
+	.slot-bg-hitam {
+		--slot-bg: #0b0b0b;
+		--slot-fg: #ffd21f;
+	}
+
+	.slot-bg-putih {
+		--slot-bg: #ffffff;
+		--slot-fg: #0b0b0b;
+	}
+
+	.slot-swatch {
+		background: var(--slot-bg);
+		color: var(--slot-fg);
+	}
+
+	.slot-card {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: space-between;
+		padding: max(4vh, 1.25rem) max(4vw, 1.25rem);
+		background: var(--slot-bg);
+		color: var(--slot-fg);
+		font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+		text-align: center;
+		cursor: none;
+		user-select: none;
+	}
+
+	.slot-card[hidden] {
+		display: none;
+	}
+
+	.slot-card p,
+	.slot-card h2 {
+		margin: 0;
+	}
+
+	.slot-main {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: min(1.5vh, 1.2vw);
+		width: 100%;
+	}
+
+	.slot-subject {
+		width: 100%;
+		margin-bottom: min(2vh, 1.5vw) !important;
+		font-family: inherit;
+		font-size: min(9vw, 13vh);
+		font-weight: 900;
+		line-height: 1.02;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	.slot-line {
+		font-size: min(7vw, 8.5vh);
+		font-weight: 700;
+		line-height: 1.1;
+	}
+
+	.slot-target {
+		margin-top: min(2vh, 1.5vw) !important;
+		font-size: min(26vw, 26vh);
+		font-weight: 900;
+		line-height: 0.9;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.slot-day,
+	.slot-foot {
+		font-size: min(4.5vw, 4.5vh);
+		font-weight: 800;
+		letter-spacing: 0.04em;
+	}
+
+	.slot-day {
+		padding: 0.15em 0.8em;
+		border: 0.12em solid currentColor;
+		border-radius: 999px;
+		text-transform: uppercase;
+	}
+
+	.slot-foot {
+		opacity: 0.85;
+	}
+
+	@media (orientation: portrait) {
+		.slot-main {
+			gap: 2vh;
+		}
+
+		.slot-subject {
+			font-size: min(13vw, 9vh);
+		}
+
+		.slot-line {
+			font-size: min(10vw, 6vh);
+		}
+
+		.slot-target {
+			font-size: min(40vw, 22vh);
+		}
+
+		.slot-day,
+		.slot-foot {
+			font-size: min(5.5vw, 3.2vh);
+		}
+	}
+
+	:global(html.slot-open) {
+		overflow: hidden;
+	}
+</style>
