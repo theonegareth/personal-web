@@ -42,7 +42,7 @@ const colours = [
 				</label>
 				<label class="slot-field">
 					<span>Kode afiliasi <small>(opsional)</small></span>
-					<input name="kode" maxlength="24" placeholder="ANWAR10" />
+					<input name="kode" maxlength="24" placeholder="KODE10" />
 				</label>
 				<fieldset class="slot-field slot-wide slot-colours">
 					<legend>Warna latar</legend>
@@ -93,6 +93,18 @@ const colours = [
 	const slot = (name: string) => card.querySelector(`[data-slot="${name}"]`) as HTMLElement;
 	let wakeLock: WakeLockSentinel | null = null;
 
+	const syncDayLimit = () => {
+		const days = form.elements.namedItem("hari") as HTMLInputElement;
+		(form.elements.namedItem("ke") as HTMLInputElement).max = days.value || "999";
+	};
+
+	const requestWakeLock = async () => {
+		if (!("wakeLock" in navigator) || card.hidden) return;
+		const lock = await navigator.wakeLock.request("screen").catch(() => null);
+		if (card.hidden) lock?.release().catch(() => undefined);
+		else wakeLock = lock;
+	};
+
 	const readForm = (): Values => {
 		const data = new FormData(form);
 		return Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
@@ -106,9 +118,11 @@ const colours = [
 				const radio = form.querySelector(`input[name="warna"][value="${CSS.escape(value)}"]`) as HTMLInputElement | null;
 				if (radio) radio.checked = true;
 			} else {
-				(form.elements.namedItem(name) as HTMLInputElement).value = value;
+				const input = form.elements.namedItem(name) as HTMLInputElement;
+				input.value = input.maxLength > 0 ? value.slice(0, input.maxLength) : value;
 			}
 		}
+		syncDayLimit();
 	};
 
 	const linkFor = (values: Values) => {
@@ -154,8 +168,9 @@ const colours = [
 		fitSubject();
 		if (fullscreen && card.requestFullscreen && !document.fullscreenElement) {
 			await card.requestFullscreen().catch(() => undefined);
+			if (card.hidden && document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
 		}
-		if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+		await requestWakeLock();
 	};
 
 	const hide = () => {
@@ -167,6 +182,7 @@ const colours = [
 		wakeLock = null;
 		const url = linkFor(readForm());
 		history.replaceState(null, "", url);
+		(form.querySelector('button[type="submit"]') as HTMLButtonElement).focus();
 	};
 
 	form.addEventListener("submit", (event) => {
@@ -194,13 +210,17 @@ const colours = [
 	document.addEventListener("fullscreenchange", () => {
 		if (!document.fullscreenElement) hide();
 	});
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState === "visible") requestWakeLock();
+	});
+	(form.elements.namedItem("hari") as HTMLInputElement).addEventListener("input", syncDayLimit);
 	window.addEventListener("resize", () => {
 		if (!card.hidden) fitSubject();
 	});
 
 	const params = new URLSearchParams(location.search);
 	fillForm(params);
-	if (params.get("tampil") === "1" && readForm().materi) show(false);
+	if (params.get("tampil") === "1" && form.checkValidity()) show(false);
 </script>
 
 <style>
