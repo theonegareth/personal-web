@@ -1,0 +1,909 @@
+---
+import Base from "../../layouts/Base.astro";
+
+const colours = [
+	{ value: "kuning", label: "Kuning" },
+	{ value: "hitam", label: "Hitam" },
+	{ value: "putih", label: "Putih" },
+];
+const reels = [1, 2, 3, 4];
+---
+
+<Base title="Mesin Acak" description="Mesin acak tantangan yang kamu isi sendiri, siap direkam kamera.">
+	<section class="hero" lang="id">
+		<div class="wrap rnd-form-wrap">
+			<p class="eyebrow">Mesin acak</p>
+			<h1>Putar tantanganmu, siap direkam</h1>
+			<p class="lede">
+				Isi tiap gulungan, satu pilihan per baris. Buka mesin, mulai rekam, lalu tekan spasi atau ketuk layar.
+			</p>
+
+			<div class="rnd-presets" role="group" aria-label="Contoh isian">
+				<span>Mulai dari:</span>
+				<button type="button" class="btn" data-preset="belajar">Tantangan belajar</button>
+				<button type="button" class="btn" data-preset="nama">Siapa yang jawab?</button>
+				<button type="button" class="btn" data-preset="kosong">Kosongkan</button>
+			</div>
+
+			<form id="rnd-form" class="rnd-form" autocomplete="off">
+				<label class="rnd-field rnd-wide">
+					<span>Judul <small>(opsional)</small></span>
+					<input name="judul" maxlength="60" placeholder="Challenge Belajar Matkul Random" />
+				</label>
+				{
+					reels.map((n) => (
+						<fieldset class="rnd-reel-field">
+							<legend>
+								Gulungan {n} {n > 1 && <small>(opsional)</small>}
+							</legend>
+							<label class="rnd-field">
+								<span>Pilihan, satu per baris</span>
+								<textarea name={`g${n}`} rows="6" maxlength="2000" spellcheck="false"></textarea>
+							</label>
+							<div class="rnd-pair">
+								<label class="rnd-field">
+									<span>
+										Label kecil <small>(opsional)</small>
+									</span>
+									<input name={`l${n}`} maxlength="40" />
+								</label>
+								<label class="rnd-field">
+									<span>Ukuran teks</span>
+									<select name={`u${n}`}>
+										<option value="s">Sedang</option>
+										<option value="b">Besar</option>
+									</select>
+								</label>
+							</div>
+						</fieldset>
+					))
+				}
+				<fieldset class="rnd-field rnd-wide rnd-colours">
+					<legend>Warna latar</legend>
+					{
+						colours.map((c, i) => (
+							<label class={`rnd-swatch rnd-bg-${c.value}`}>
+								<input type="radio" name="warna" value={c.value} checked={i === 0} />
+								<span>{c.label}</span>
+							</label>
+						))
+					}
+				</fieldset>
+				<label class="rnd-check rnd-wide">
+					<input type="checkbox" name="suara" value="1" />
+					<span>Bunyi saat berputar</span>
+				</label>
+
+				<details class="rnd-advanced rnd-wide">
+					<summary>Lanjutan</summary>
+					<div class="rnd-advanced-grid">
+						<label class="rnd-field">
+							<span>Cara berhenti</span>
+							<select name="mode">
+								<option value="urut">Muncul satu per satu</option>
+								<option value="bareng">Berputar bersama, berhenti bergantian</option>
+							</select>
+						</label>
+						<label class="rnd-field">
+							<span>Kecepatan</span>
+							<select name="laju">
+								<option value="cepat">Cepat</option>
+								<option value="normal" selected>Normal</option>
+								<option value="lambat">Lambat</option>
+							</select>
+						</label>
+						<p class="rnd-hint rnd-wide">
+							Hasil tetap, untuk rekam ulang: mesin berhenti di pilihan yang kamu tentukan. Biarkan "Acak" untuk hasil
+							yang adil.
+						</p>
+						{
+							reels.map((n) => (
+								<label class="rnd-field" data-rig={n}>
+									<span>Hasil gulungan {n}</span>
+									<select name={`p${n}`}>
+										<option value="">Acak</option>
+									</select>
+								</label>
+							))
+						}
+					</div>
+				</details>
+
+				<div class="actions rnd-wide">
+					<button type="submit" class="btn btn-primary">Buka mesin</button>
+					<button type="button" class="btn" id="rnd-copy">Salin link</button>
+					<span id="rnd-status" class="rnd-status" role="status"></span>
+				</div>
+				<p class="rnd-hint rnd-wide">
+					Tulis <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Link menyimpan semua
+					isian, jadi simpan atau bagikan. Di mesin: spasi atau ketuk untuk memutar, F untuk layar penuh, Esc untuk kembali.
+				</p>
+			</form>
+		</div>
+	</section>
+
+	<div id="rnd-stage" class="rnd-stage rnd-bg-kuning" hidden lang="id" data-state="idle" tabindex="-1">
+		<p class="rnd-title" id="rnd-title"></p>
+		<div class="rnd-reels" id="rnd-reels" aria-live="polite"></div>
+		<div class="rnd-bottom">
+			<p class="rnd-cue" id="rnd-cue">Tekan spasi atau ketuk untuk memutar</p>
+			<div class="rnd-actions" id="rnd-actions" hidden>
+				<button type="button" data-act="spin">Putar lagi</button>
+				<a id="rnd-card" href="/challenge/" hidden>Buat kartu tantangan</a>
+				<button type="button" data-act="back">Kembali</button>
+			</div>
+		</div>
+	</div>
+</Base>
+
+<script>
+	type Values = Record<string, string>;
+	type Reel = { items: string[]; label: string; size: string; rig: number };
+	type Config = { reels: Reel[]; mode: string; laju: string; sound: boolean };
+
+	const reelNumbers = [1, 2, 3, 4];
+	const fields = [
+		"judul",
+		"warna",
+		"suara",
+		"mode",
+		"laju",
+		...reelNumbers.flatMap((n) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`]),
+	];
+	const defaults: Values = { warna: "kuning", mode: "urut", laju: "normal", u1: "s", u2: "s", u3: "s", u4: "s" };
+	const durations: Record<string, number> = { cepat: 900, normal: 1600, lambat: 2600 };
+	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
+
+	const presets: Record<string, Values> = {
+		belajar: {
+			judul: "Challenge Belajar Matkul Random",
+			g1: "Anatomi Fisiologi\nFarmakologi\nBiokimia\nMikrobiologi\nKalkulus Dasar\nFisika Dasar\nKimia Organik\nStatistika\nPengantar Ekonomi\nAkuntansi Dasar",
+			u1: "b",
+			g2: "60 halaman\n130 halaman\n300 halaman\n450 halaman\n697 halaman\n789 halaman",
+			g3: "Besok\n2 hari\n3 hari\n5 hari\n7 hari\n14 hari",
+			l4: "Target nilai",
+			g4: "80\n85\n90\n95\n100",
+			u4: "b",
+		},
+		nama: {
+			judul: "Siapa yang jawab?",
+			g1: "Andi\nBudi\nCitra\nDewi\nEko\nFitri",
+			u1: "b",
+		},
+		kosong: {},
+	};
+
+	const form = document.getElementById("rnd-form") as HTMLFormElement;
+	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
+	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
+	const reelsEl = document.getElementById("rnd-reels") as HTMLDivElement;
+	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
+	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
+	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
+	const status = document.getElementById("rnd-status") as HTMLSpanElement;
+	const copyButton = document.getElementById("rnd-copy") as HTMLButtonElement;
+	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+	let config: Config = { reels: [], mode: "urut", laju: "normal", sound: false };
+	let spinId = 0;
+	let audio: AudioContext | null = null;
+	let keepStageOnExit = false;
+	let wakeLock: WakeLockSentinel | null = null;
+
+	const parseItems = (text: string) =>
+		text
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter(Boolean)
+			.slice(0, 100);
+
+	const randomInt = (n: number) => {
+		const limit = Math.floor(0x100000000 / n) * n;
+		const buffer = new Uint32Array(1);
+		do crypto.getRandomValues(buffer);
+		while (buffer[0] >= limit);
+		return buffer[0] % n;
+	};
+
+	const expand = (item: string) =>
+		item.replace(rangePattern, (_, a: string, b: string) => {
+			const low = Math.min(Number(a), Number(b));
+			const high = Math.max(Number(a), Number(b));
+			return String(low + randomInt(high - low + 1));
+		});
+
+	const readForm = (): Values => {
+		const data = new FormData(form);
+		return Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
+	};
+
+	const setRig = (n: number, value: string) => {
+		const select = control(`p${n}`) as HTMLSelectElement;
+		select.value = [...select.options].some((o) => o.value === value) ? value : "";
+	};
+
+	const rebuildRigs = () => {
+		for (const n of reelNumbers) {
+			const select = control(`p${n}`) as HTMLSelectElement;
+			const keep = select.selectedIndex > 0 ? select.options[select.selectedIndex].text : "";
+			const items = parseItems(control(`g${n}`).value);
+			select.length = 1;
+			items.forEach((item, i) => select.add(new Option(item.length > 48 ? `${item.slice(0, 47)}…` : item, String(i + 1))));
+			const match = [...select.options].findIndex((o, i) => i > 0 && o.text === keep);
+			select.selectedIndex = Math.max(match, 0);
+			(form.querySelector(`[data-rig="${n}"]`) as HTMLElement).hidden = items.length === 0;
+		}
+	};
+
+	const setControl = (name: string, value: string) => {
+		if (name === "warna") {
+			const radio = form.querySelector(`input[name="warna"][value="${CSS.escape(value)}"]`) as HTMLInputElement | null;
+			if (radio) radio.checked = true;
+		} else if (name === "suara") {
+			(control(name) as HTMLInputElement).checked = value === "1";
+		} else if (/^p\d$/.test(name)) {
+			setRig(Number(name.slice(1)), value);
+		} else {
+			const el = control(name);
+			if (el instanceof HTMLSelectElement) {
+				el.value = [...el.options].some((o) => o.value === value) ? value : el.options[0].value;
+			} else {
+				el.value = el.maxLength > 0 ? value.slice(0, el.maxLength) : value;
+			}
+		}
+	};
+
+	const fillForm = (params: URLSearchParams) => {
+		const rigs = fields.filter((name) => /^p\d$/.test(name));
+		for (const name of fields) {
+			const value = params.get(name);
+			if (value !== null && !rigs.includes(name)) setControl(name, value);
+		}
+		rebuildRigs();
+		for (const name of rigs) setControl(name, params.get(name) ?? "");
+	};
+
+	const applyPreset = (name: string) => {
+		const preset = presets[name];
+		setControl("judul", preset.judul ?? "");
+		for (const n of reelNumbers) {
+			setControl(`g${n}`, preset[`g${n}`] ?? "");
+			setControl(`l${n}`, preset[`l${n}`] ?? "");
+			setControl(`u${n}`, preset[`u${n}`] ?? "s");
+			setRig(n, "");
+		}
+		rebuildRigs();
+	};
+
+	const linkFor = (values: Values, open = false) => {
+		const params = new URLSearchParams();
+		for (const name of fields) if (values[name] && values[name] !== defaults[name]) params.set(name, values[name]);
+		if (open) params.set("tampil", "1");
+		const url = new URL(location.pathname, location.origin);
+		url.search = params.toString();
+		return url;
+	};
+
+	const readConfig = (v: Values): Config => ({
+		reels: reelNumbers
+			.map((n) => ({ items: parseItems(v[`g${n}`]), label: v[`l${n}`], size: v[`u${n}`] || "s", rig: Number(v[`p${n}`]) || 0 }))
+			.filter((reel) => reel.items.length > 0),
+		mode: v.mode || "urut",
+		laju: v.laju || "normal",
+		sound: v.suara === "1",
+	});
+
+	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+	const beep = (frequency: number, ms: number, type: OscillatorType, volume: number) => {
+		if (!config.sound) return;
+		audio ??= new AudioContext();
+		if (audio.state === "suspended") audio.resume().catch(() => undefined);
+		const start = audio.currentTime;
+		const oscillator = audio.createOscillator();
+		const gain = audio.createGain();
+		oscillator.type = type;
+		oscillator.frequency.value = frequency;
+		gain.gain.setValueAtTime(volume, start);
+		gain.gain.exponentialRampToValueAtTime(0.0001, start + ms / 1000);
+		oscillator.connect(gain).connect(audio.destination);
+		oscillator.start(start);
+		oscillator.stop(start + ms / 1000 + 0.02);
+	};
+
+	const tick = () => beep(1500, 28, "square", 0.04);
+	const ding = () => {
+		beep(880, 260, "triangle", 0.18);
+		beep(1320, 340, "triangle", 0.1);
+	};
+
+	const reelElements = () => [...reelsEl.children] as HTMLElement[];
+	const valueOf = (el: HTMLElement) => el.querySelector(".rnd-value") as HTMLElement;
+
+	const buildStage = (v: Values) => {
+		titleEl.textContent = v.judul;
+		titleEl.hidden = !v.judul;
+		stage.className = `rnd-stage rnd-bg-${v.warna || "kuning"}`;
+		reelsEl.replaceChildren(
+			...config.reels.map((reel) => {
+				const el = document.createElement("div");
+				el.className = `rnd-reel rnd-size-${reel.size === "b" ? "b" : "s"}`;
+				if (reel.label) {
+					const label = document.createElement("p");
+					label.className = "rnd-label";
+					label.textContent = reel.label;
+					el.append(label);
+				}
+				const value = document.createElement("p");
+				value.className = "rnd-value";
+				el.append(value);
+				return el;
+			}),
+		);
+		resetReels();
+		stage.dataset.state = "idle";
+		cue.hidden = false;
+		actions.hidden = true;
+	};
+
+	const resetReels = () => {
+		for (const el of reelElements()) {
+			el.classList.remove("rnd-landed", "rnd-rolling");
+			el.classList.toggle("rnd-wait", config.mode === "urut");
+			valueOf(el).textContent = "?";
+			delete el.dataset.value;
+		}
+	};
+
+	const decoy = (reel: Reel, last: string) => {
+		let next = last;
+		for (let i = 0; i < 6 && next === last; i++) next = expand(reel.items[randomInt(reel.items.length)]);
+		return next;
+	};
+
+	const roll = async (el: HTMLElement, reel: Reel, final: string, duration: number, id: number) => {
+		const value = valueOf(el);
+		const start = performance.now();
+		let last = value.textContent ?? "";
+		el.classList.remove("rnd-wait", "rnd-landed");
+		el.classList.add("rnd-rolling");
+		for (let t = 0; t < 1; t = (performance.now() - start) / duration) {
+			if (id !== spinId) return;
+			last = decoy(reel, last);
+			value.textContent = last;
+			tick();
+			await sleep(40 + 300 * t ** 2.2);
+		}
+		if (id !== spinId) return;
+		value.textContent = final;
+		el.dataset.value = final;
+		el.classList.remove("rnd-rolling");
+		void el.offsetWidth;
+		el.classList.add("rnd-landed");
+		ding();
+	};
+
+	const pickFinal = (reel: Reel) => {
+		const index = reel.rig > 0 && reel.rig <= reel.items.length ? reel.rig - 1 : randomInt(reel.items.length);
+		return expand(reel.items[index]);
+	};
+
+	const challengeLink = (values: string[], warna: string) => {
+		const card: Values = {};
+		values.forEach((value, i) => {
+			const label = config.reels[i].label;
+			const digits = value.replace(/\D/g, "");
+			if (/halaman/i.test(value) && digits) card.halaman ??= digits;
+			else if (/besok/i.test(value)) card.hari ??= "1";
+			else if (/hari/i.test(value) && digits) card.hari ??= digits;
+			else if (/target|nilai/i.test(`${label} ${value}`)) card.target ??= value.replace(/^.*?(target|nilai)\s*:?\s*/i, "").slice(0, 8);
+			else card.materi ??= value.slice(0, 60);
+		});
+		if (!card.materi || !(card.halaman || card.hari || card.target)) return null;
+		const params = new URLSearchParams(card);
+		if (warna && warna !== "kuning") params.set("warna", warna);
+		params.set("tampil", "1");
+		return `/challenge/?${params}`;
+	};
+
+	const spin = async () => {
+		if (stage.hidden || stage.dataset.state === "spinning") return;
+		const id = ++spinId;
+		const duration = durations[config.laju] ?? durations.normal;
+		const elements = reelElements();
+		const finals = config.reels.map(pickFinal);
+		stage.dataset.state = "spinning";
+		cue.hidden = true;
+		actions.hidden = true;
+		resetReels();
+		if (config.mode === "bareng") {
+			await Promise.all(elements.map((el, i) => roll(el, config.reels[i], finals[i], duration * (1 + 0.6 * i), id)));
+		} else {
+			for (const [i, el] of elements.entries()) {
+				await roll(el, config.reels[i], finals[i], duration, id);
+				if (id !== spinId) return;
+				if (i < elements.length - 1) await sleep(duration * 0.2);
+			}
+		}
+		if (id !== spinId) return;
+		const link = challengeLink(finals, readForm().warna);
+		cardLink.hidden = !link;
+		if (link) cardLink.href = link;
+		stage.dataset.state = "done";
+		actions.hidden = false;
+	};
+
+	const requestWakeLock = async () => {
+		if (!("wakeLock" in navigator) || stage.hidden) return;
+		const lock = await navigator.wakeLock.request("screen").catch(() => null);
+		if (stage.hidden) lock?.release().catch(() => undefined);
+		else wakeLock = lock;
+	};
+
+	const toggleFullscreen = async () => {
+		if (document.fullscreenElement) {
+			keepStageOnExit = true;
+			await document.exitFullscreen().catch(() => undefined);
+		} else if (stage.requestFullscreen) await stage.requestFullscreen().catch(() => undefined);
+	};
+
+	const open = async (fullscreen: boolean) => {
+		const values = readForm();
+		config = readConfig(values);
+		if (!config.reels.length) {
+			status.textContent = "Isi minimal satu gulungan.";
+			control("g1").focus();
+			return;
+		}
+		status.textContent = "";
+		buildStage(values);
+		stage.hidden = false;
+		document.documentElement.classList.add("rnd-open");
+		stage.focus({ preventScroll: true });
+		history.replaceState(null, "", linkFor(values, true));
+		if (fullscreen && stage.requestFullscreen && !document.fullscreenElement) {
+			await stage.requestFullscreen().catch(() => undefined);
+			if (stage.hidden && document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+		}
+		await requestWakeLock();
+	};
+
+	const hide = () => {
+		if (stage.hidden) return;
+		spinId++;
+		stage.hidden = true;
+		document.documentElement.classList.remove("rnd-open");
+		if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+		wakeLock?.release().catch(() => undefined);
+		wakeLock = null;
+		history.replaceState(null, "", linkFor(readForm()));
+		(form.querySelector('button[type="submit"]') as HTMLButtonElement).focus();
+	};
+
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		open(true);
+	});
+
+	form.addEventListener("input", (event) => {
+		if (event.target instanceof HTMLTextAreaElement) rebuildRigs();
+	});
+
+	document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) =>
+		button.addEventListener("click", () => {
+			applyPreset(button.dataset.preset ?? "kosong");
+			status.textContent = "";
+		}),
+	);
+
+	copyButton.addEventListener("click", async () => {
+		const url = linkFor(readForm()).href;
+		history.replaceState(null, "", url);
+		try {
+			await navigator.clipboard.writeText(url);
+			status.textContent = "Link disalin.";
+		} catch {
+			status.textContent = url;
+		}
+	});
+
+	stage.addEventListener("click", (event) => {
+		const target = event.target as HTMLElement;
+		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
+		if (act === "back") hide();
+		else if (act === "spin" || !target.closest(".rnd-actions")) spin();
+	});
+
+	document.addEventListener("keydown", (event) => {
+		if (stage.hidden || event.metaKey || event.ctrlKey || event.altKey) return;
+		const onControl = (event.target as HTMLElement).closest(".rnd-actions button, .rnd-actions a");
+		if (event.key === "Escape") hide();
+		else if ((event.key === " " || event.key === "Enter") && !onControl) {
+			event.preventDefault();
+			spin();
+		} else if (event.key === "f" || event.key === "F") toggleFullscreen();
+	});
+
+	document.addEventListener("fullscreenchange", () => {
+		if (!document.fullscreenElement && !keepStageOnExit) hide();
+		keepStageOnExit = false;
+	});
+
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState === "visible") requestWakeLock();
+	});
+
+	const params = new URLSearchParams(location.search);
+	if ([...params.keys()].some((key) => fields.includes(key))) fillForm(params);
+	else applyPreset("belajar");
+	if (params.get("tampil") === "1") open(false);
+</script>
+
+<style>
+	.rnd-form-wrap {
+		max-width: 52rem;
+	}
+
+	.rnd-presets {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 1.5rem;
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+	}
+
+	.rnd-form {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+		gap: 1.25rem;
+	}
+
+	.rnd-wide {
+		grid-column: 1 / -1;
+	}
+
+	.rnd-reel-field {
+		display: grid;
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0.9rem 1rem 1rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
+
+	.rnd-reel-field legend {
+		padding: 0 0.35rem;
+		font-weight: 700;
+	}
+
+	.rnd-reel-field legend small,
+	.rnd-field small {
+		font-size: 0.8em;
+		font-weight: 400;
+		color: var(--fg-muted);
+	}
+
+	.rnd-pair {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.75rem;
+	}
+
+	.rnd-field {
+		display: grid;
+		gap: 0.35rem;
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+	}
+
+	.rnd-field[hidden] {
+		display: none;
+	}
+
+	.rnd-field input:not([type="radio"]),
+	.rnd-field textarea,
+	.rnd-field select {
+		width: 100%;
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: var(--fg);
+		font: inherit;
+		font-size: 1rem;
+	}
+
+	.rnd-field textarea {
+		resize: vertical;
+		line-height: 1.45;
+	}
+
+	.rnd-field :focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
+	.rnd-colours {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		padding: 0;
+		border: 0;
+	}
+
+	.rnd-colours legend {
+		margin-bottom: 0.35rem;
+		padding: 0;
+	}
+
+	.rnd-swatch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		border: 2px solid var(--border);
+		border-radius: 999px;
+		background: var(--rnd-bg);
+		color: var(--rnd-fg);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.rnd-swatch:has(input:checked) {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.rnd-check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		cursor: pointer;
+	}
+
+	.rnd-advanced summary {
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.rnd-advanced-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+		gap: 1rem;
+		margin-top: 1rem;
+	}
+
+	.rnd-form button,
+	.rnd-presets button {
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.rnd-form button:not(.btn-primary):not(:hover),
+	.rnd-presets button:not(:hover) {
+		background: transparent;
+	}
+
+	.rnd-status {
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+		overflow-wrap: anywhere;
+	}
+
+	.rnd-hint {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--fg-muted);
+	}
+
+	.rnd-bg-kuning {
+		--rnd-bg: #ffc21a;
+		--rnd-fg: #1a1408;
+	}
+
+	.rnd-bg-hitam {
+		--rnd-bg: #0b0b0b;
+		--rnd-fg: #ffd21f;
+	}
+
+	.rnd-bg-putih {
+		--rnd-bg: #ffffff;
+		--rnd-fg: #0b0b0b;
+	}
+
+	.rnd-stage {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: space-between;
+		gap: 2vh;
+		padding: max(4vh, 1.25rem) max(4vw, 1.25rem);
+		background: var(--rnd-bg);
+		color: var(--rnd-fg);
+		font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+		text-align: center;
+		user-select: none;
+		cursor: pointer;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.rnd-stage[hidden] {
+		display: none;
+	}
+
+	.rnd-stage p {
+		margin: 0;
+	}
+
+	.rnd-title {
+		padding: 0.2em 0.9em;
+		border: 0.12em solid currentColor;
+		border-radius: 999px;
+		font-size: min(4vw, 4.5vh);
+		font-weight: 800;
+		letter-spacing: 0.02em;
+		text-wrap: balance;
+	}
+
+	.rnd-title[hidden] {
+		display: block;
+		visibility: hidden;
+	}
+
+	.rnd-reels {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: min(2.5vh, 2vw);
+		width: 100%;
+	}
+
+	.rnd-reels :global(.rnd-reel) {
+		width: 100%;
+	}
+
+	.rnd-reels :global(p) {
+		margin: 0;
+	}
+
+	.rnd-reels :global(.rnd-wait) {
+		visibility: hidden;
+	}
+
+	.rnd-reels :global(.rnd-label) {
+		font-size: min(3.6vw, 4vh);
+		font-weight: 700;
+		opacity: 0.8;
+	}
+
+	.rnd-reels :global(.rnd-value) {
+		font-weight: 800;
+		line-height: 1.05;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.rnd-reels :global(.rnd-size-s .rnd-value) {
+		font-size: min(6.5vw, 8vh);
+	}
+
+	.rnd-reels :global(.rnd-size-b .rnd-value) {
+		font-size: min(10vw, 13vh);
+		font-weight: 900;
+		letter-spacing: -0.01em;
+	}
+
+	.rnd-reels :global(.rnd-rolling .rnd-value) {
+		opacity: 0.6;
+	}
+
+	.rnd-reels :global(.rnd-landed .rnd-value) {
+		animation: rnd-pop 380ms cubic-bezier(0.2, 1.6, 0.4, 1);
+	}
+
+	@keyframes rnd-pop {
+		from {
+			transform: scale(1.18);
+		}
+		to {
+			transform: scale(1);
+		}
+	}
+
+	.rnd-bottom {
+		min-height: 3rem;
+	}
+
+	.rnd-cue {
+		font-size: min(3vw, 3vh);
+		font-weight: 700;
+		opacity: 0.6;
+	}
+
+	.rnd-cue[hidden],
+	.rnd-actions[hidden],
+	.rnd-actions [hidden] {
+		display: none;
+	}
+
+	.rnd-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.6rem;
+		opacity: 0.85;
+	}
+
+	.rnd-actions button,
+	.rnd-actions a {
+		padding: 0.55rem 1.1rem;
+		border: 2px solid currentColor;
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-size: 0.95rem;
+		font-weight: 700;
+		text-decoration: none;
+		cursor: pointer;
+	}
+
+	.rnd-actions button:hover,
+	.rnd-actions a:hover {
+		background: var(--rnd-fg);
+		color: var(--rnd-bg);
+	}
+
+	@media (orientation: portrait) {
+		.rnd-reels {
+			gap: 2.5vh;
+		}
+
+		.rnd-title {
+			font-size: min(5vw, 3vh);
+		}
+
+		.rnd-reels :global(.rnd-label) {
+			font-size: min(5vw, 3vh);
+		}
+
+		.rnd-reels :global(.rnd-size-s .rnd-value) {
+			font-size: min(9vw, 5.5vh);
+		}
+
+		.rnd-reels :global(.rnd-size-b .rnd-value) {
+			font-size: min(13vw, 8vh);
+		}
+
+		.rnd-cue {
+			font-size: min(4.5vw, 2.5vh);
+		}
+
+		.rnd-actions button,
+		.rnd-actions a {
+			padding: 0.45rem 0.85rem;
+			font-size: 0.85rem;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.rnd-reels :global(.rnd-landed .rnd-value) {
+			animation: none;
+		}
+	}
+
+	:global(html.rnd-open) {
+		overflow: hidden;
+	}
+</style>
