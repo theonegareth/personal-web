@@ -125,9 +125,19 @@ After a deploy that adds or changes pages, run `npm run indexnow`. It sends ever
 `acak/` is a second, standalone site: the challenge randomizer at acak.gareth.my.id, its own Astro root with its own `_headers`, sharing `src/styles/global.css`. It deploys to the separate Pages project `acak`, so a change to it never touches theonegareth.com:
 
 ```sh
-npm run dev:acak      # local dev server
-npm run deploy:acak   # build acak/dist and upload it
+npm run dev:acak       # local dev server, no sign-in
+npm run preview:acak   # build and serve with the sign-in gate, reading acak/.dev.vars
+npm run deploy:acak    # build acak/dist and upload it with acak/functions
 ```
+
+acak is for affiliates only. `acak/functions/_middleware.js` puts a shared access code in front of every request, the same gate as meals and videos.gareth.my.id: the sign-in page appears at whatever address was opened, so a link full of settings survives it, and a session lasts 30 days. It needs two secrets on the Pages project, and `acak/.dev.vars` (git-ignored) holds the same two names for local use:
+
+| Secret | Holds |
+|---|---|
+| `ACCESS_CODES` | JSON `{"name": "<sha256 of the code, uppercased, letters and digits only>"}`; one entry per code |
+| `SESSION_SECRET` | A random string that signs the session cookie |
+
+To change the code, put a new hash under the same name in `ACCESS_CODES`: everyone signed in with the old code is signed out at once. Changing `SESSION_SECRET` signs everyone out without changing the code. `/keluar` signs out one device.
 
 <p align="right"><a href="#readme-top">back to top</a></p>
 
