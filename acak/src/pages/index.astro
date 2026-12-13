@@ -6,7 +6,6 @@ const colours = [
 	{ value: "hitam", label: "Hitam" },
 	{ value: "putih", label: "Putih" },
 ];
-const rows = [1, 2, 3, 4, 5, 6];
 ---
 
 <Page title="Acak Tantangan" description="Pengacak tantangan yang kamu isi sendiri, siap direkam kamera.">
@@ -15,7 +14,7 @@ const rows = [1, 2, 3, 4, 5, 6];
 			<p class="eyebrow">Tantangan acak</p>
 			<h1>Acak tantanganmu, siap direkam</h1>
 			<p class="lede">
-				Isi tiap daftar, satu pilihan per baris. Buka layar, mulai rekam, lalu tekan spasi atau ketuk.
+				Isi tiap daftar dengan pilihan. Buka layar, mulai rekam, lalu tekan spasi atau ketuk.
 			</p>
 
 			<div class="rnd-presets" role="group" aria-label="Contoh isian">
@@ -26,44 +25,18 @@ const rows = [1, 2, 3, 4, 5, 6];
 			</div>
 
 			<form id="rnd-form" class="rnd-form" autocomplete="off">
-				<label class="rnd-field rnd-wide">
+				<label class="rnd-field">
 					<span>Judul <small>(opsional)</small></span>
 					<input name="judul" maxlength="60" placeholder="Challenge Belajar Matkul Random" />
 				</label>
-				{
-					rows.map((n) => (
-						<fieldset class="rnd-row-field" data-list={n} hidden={n > 4}>
-							<legend>Daftar {n}</legend>
-							<button type="button" class="rnd-remove" data-remove={n} aria-label={`Hapus daftar ${n}`}>
-								Hapus
-							</button>
-							<label class="rnd-field">
-								<span>Pilihan, satu per baris</span>
-								<textarea name={`g${n}`} rows="6" maxlength="2000" spellcheck="false"></textarea>
-							</label>
-							<div class="rnd-pair">
-								<label class="rnd-field">
-									<span>
-										Label kecil <small>(opsional)</small>
-									</span>
-									<input name={`l${n}`} maxlength="40" />
-								</label>
-								<label class="rnd-field">
-									<span>Ukuran teks</span>
-									<select name={`u${n}`}>
-										<option value="s">Sedang</option>
-										<option value="b">Besar</option>
-									</select>
-								</label>
-							</div>
-						</fieldset>
-					))
-				}
-				<div class="rnd-wide rnd-add-row">
+
+				<div class="rnd-lists" id="rnd-lists"></div>
+				<div class="rnd-add-row">
 					<button type="button" class="btn" id="rnd-add">+ Tambah daftar</button>
-					<span class="rnd-hint" id="rnd-add-hint" hidden>Maksimal {rows.length} daftar.</span>
+					<span class="rnd-hint" id="rnd-add-hint" hidden>Maksimal 6 daftar.</span>
 				</div>
-				<fieldset class="rnd-field rnd-wide rnd-colours">
+
+				<fieldset class="rnd-field rnd-colours">
 					<legend>Warna latar</legend>
 					{
 						colours.map((c, i) => (
@@ -74,12 +47,12 @@ const rows = [1, 2, 3, 4, 5, 6];
 						))
 					}
 				</fieldset>
-				<label class="rnd-check rnd-wide">
+				<label class="rnd-check">
 					<input type="checkbox" name="suara" value="1" />
 					<span>Bunyi saat mengacak</span>
 				</label>
 
-				<details class="rnd-advanced rnd-wide" id="rnd-advanced">
+				<details class="rnd-advanced">
 					<summary>Lanjutan</summary>
 					<div class="rnd-advanced-grid">
 						<label class="rnd-field">
@@ -90,120 +63,138 @@ const rows = [1, 2, 3, 4, 5, 6];
 							</select>
 						</label>
 						<label class="rnd-field">
-							<span>Kecepatan</span>
+							<span>Kecepatan umum</span>
 							<select name="laju">
 								<option value="cepat">Cepat</option>
 								<option value="normal" selected>Normal</option>
 								<option value="lambat">Lambat</option>
 							</select>
 						</label>
-						<p class="rnd-hint rnd-wide">
-							Hasil tetap, untuk rekam ulang: layar berhenti di pilihan yang kamu tentukan. Biarkan "Acak" untuk hasil
-							yang adil.
-						</p>
-						{
-							rows.map((n) => (
-								<label class="rnd-field" data-fixed={n}>
-									<span>Hasil daftar {n}</span>
-									<select name={`p${n}`}>
-										<option value="">Acak</option>
-									</select>
-								</label>
-							))
-						}
 					</div>
 				</details>
 
-				<div class="actions rnd-wide">
+				<div class="actions">
 					<button type="submit" class="btn btn-primary">Buka layar</button>
+					<button type="button" class="btn" id="rnd-layout">Atur posisi</button>
 					<button type="button" class="btn" id="rnd-copy">Salin link</button>
 					<span id="rnd-status" class="rnd-status" role="status"></span>
 				</div>
-				<p class="rnd-hint rnd-wide">
-					Tulis <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Link menyimpan semua
-					isian, jadi simpan atau bagikan. Di layar: spasi atau ketuk untuk mengacak, F untuk layar penuh, Esc untuk kembali.
+				<p class="rnd-hint">
+					Tulis <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Hilangkan centang
+					untuk melewati pilihan tanpa menghapusnya, dan tekan "Tetap" untuk hasil yang sudah ditentukan saat rekam ulang. Geser
+					⠿ untuk mengubah urutan. Link menyimpan semua isian. Di layar: spasi atau ketuk untuk mengacak, P untuk atur posisi, F
+					untuk layar penuh, Esc untuk kembali.
 				</p>
 			</form>
 		</div>
 	</section>
 
 	<div id="rnd-stage" class="rnd-stage rnd-bg-kuning" hidden lang="id" data-state="idle" tabindex="-1">
-		<p class="rnd-title" id="rnd-title"></p>
+		<p class="rnd-title" id="rnd-title" data-pos="title"></p>
 		<div class="rnd-rows" id="rnd-rows" aria-live="polite"></div>
 		<div class="rnd-bottom">
 			<p class="rnd-cue" id="rnd-cue">Tekan spasi atau ketuk untuk mengacak</p>
 			<div class="rnd-actions" id="rnd-actions" hidden>
 				<button type="button" data-act="shuffle">Acak lagi</button>
 				<a id="rnd-card" href="https://gareth.my.id/challenge/" hidden>Buat kartu tantangan</a>
+				<button type="button" data-act="layout">Atur posisi</button>
 				<button type="button" data-act="back">Kembali</button>
+			</div>
+			<div class="rnd-actions" id="rnd-layout-bar" hidden>
+				<span class="rnd-layout-note">Geser judul dan tiap baris ke mana saja</span>
+				<button type="button" data-act="layout-reset">Reset posisi</button>
+				<button type="button" data-act="layout-done">Selesai</button>
 			</div>
 		</div>
 	</div>
 </Page>
 
 <script>
-	type Values = Record<string, string>;
-	type Row = { items: string[]; label: string; size: string; fixed: number };
-	type Config = { rows: Row[]; mode: string; laju: string; sound: boolean };
+	type Item = { text: string; on: boolean };
+	type Pos = { x: number; y: number };
+	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
+	type State = { judul: string; warna: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type Shown = { list: List; pool: number[] };
 
-	const rowNumbers = [1, 2, 3, 4, 5, 6];
-	const fields = [
-		"judul",
-		"warna",
-		"suara",
-		"mode",
-		"laju",
-		...rowNumbers.flatMap((n) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`]),
-	];
-	const defaults: Values = { warna: "kuning", mode: "urut", laju: "normal", ...Object.fromEntries(rowNumbers.map((n) => [`u${n}`, "s"])) };
+	const maxLists = 6;
+	const maxItems = 200;
+	const maxText = 120;
 	const durations: Record<string, number> = { cepat: 900, normal: 1600, lambat: 2600 };
+	const sizes: Record<string, string> = { k: "Kecil", s: "Sedang", b: "Besar" };
+	const textColours: Record<string, { label: string; value: string }> = {
+		"": { label: "Otomatis", value: "" },
+		gelap: { label: "Gelap", value: "#1a1408" },
+		putih: { label: "Putih", value: "#ffffff" },
+		kuning: { label: "Kuning", value: "#ffd21f" },
+		merah: { label: "Merah", value: "#e0242f" },
+		biru: { label: "Biru", value: "#1f5fd6" },
+		hijau: { label: "Hijau", value: "#15803d" },
+	};
+	const speeds: Record<string, string> = { "": "Ikut umum", cepat: "Cepat", normal: "Normal", lambat: "Lambat" };
+	const warnas = ["kuning", "hitam", "putih"];
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
+	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
+	const topParams = ["judul", "warna", "suara", "mode", "laju", "tj"];
 
-	const presets: Record<string, Values> = {
-		belajar: {
+	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
+		items: lines.map((text) => ({ text, on: true })),
+		label: "",
+		size: "s",
+		colour: "",
+		speed: "",
+		on: true,
+		fixed: -1,
+		pos: null,
+		...extra,
+	});
+
+	const presets: Record<string, () => Pick<State, "judul" | "lists">> = {
+		belajar: () => ({
 			judul: "Challenge Belajar Matkul Random",
-			g1: "Anatomi Fisiologi\nFarmakologi\nBiokimia\nMikrobiologi\nKalkulus Dasar\nFisika Dasar\nKimia Organik\nStatistika\nPengantar Ekonomi\nAkuntansi Dasar",
-			u1: "b",
-			g2: "60 halaman\n130 halaman\n300 halaman\n450 halaman\n697 halaman\n789 halaman",
-			g3: "Besok\n2 hari\n3 hari\n5 hari\n7 hari\n14 hari",
-			l4: "Target nilai",
-			g4: "80\n85\n90\n95\n100",
-			u4: "b",
-		},
-		nama: {
-			judul: "Siapa yang jawab?",
-			g1: "Andi\nBudi\nCitra\nDewi\nEko\nFitri",
-			u1: "b",
-		},
-		kosong: {},
+			lists: [
+				newList(
+					["Anatomi Fisiologi", "Farmakologi", "Biokimia", "Mikrobiologi", "Kalkulus Dasar", "Fisika Dasar", "Kimia Organik", "Statistika", "Pengantar Ekonomi", "Akuntansi Dasar"],
+					{ size: "b" },
+				),
+				newList(["60 halaman", "130 halaman", "300 halaman", "450 halaman", "697 halaman", "789 halaman"]),
+				newList(["Besok", "2 hari", "3 hari", "5 hari", "7 hari", "14 hari"]),
+				newList(["80", "85", "90", "95", "100"], { label: "Target nilai", size: "b" }),
+			],
+		}),
+		nama: () => ({ judul: "Siapa yang jawab?", lists: [newList(["Andi", "Budi", "Citra", "Dewi", "Eko", "Fitri"], { size: "b" })] }),
+		kosong: () => ({ judul: "", lists: [newList()] }),
 	};
 
 	const form = document.getElementById("rnd-form") as HTMLFormElement;
+	const listsEl = document.getElementById("rnd-lists") as HTMLDivElement;
+	const addButton = document.getElementById("rnd-add") as HTMLButtonElement;
+	const addHint = document.getElementById("rnd-add-hint") as HTMLSpanElement;
 	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
 	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
 	const rowsEl = document.getElementById("rnd-rows") as HTMLDivElement;
 	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
+	const layoutBar = document.getElementById("rnd-layout-bar") as HTMLDivElement;
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
-	const copyButton = document.getElementById("rnd-copy") as HTMLButtonElement;
-	const addButton = document.getElementById("rnd-add") as HTMLButtonElement;
-	const addHint = document.getElementById("rnd-add-hint") as HTMLSpanElement;
-	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
 
-	let config: Config = { rows: [], mode: "urut", laju: "normal", sound: false };
+	let state: State = { judul: "", warna: "kuning", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
 	let keepStageOnExit = false;
 	let wakeLock: WakeLockSentinel | null = null;
+	const bulkOpen = new Set<List>();
 
-	const parseItems = (text: string) =>
-		text
-			.split(/\r?\n/)
-			.map((line) => line.trim())
-			.filter(Boolean);
+	const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | false | undefined> = {}, ...children: (Node | string)[]) => {
+		const el = document.createElement(tag);
+		for (const [name, value] of Object.entries(attrs)) if (value !== false && value !== undefined) el.setAttribute(name, value);
+		el.append(...children);
+		return el;
+	};
 
-	const isFixed = (name: string) => /^p\d$/.test(name);
+	const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
 
 	const randomInt = (n: number) => {
 		const limit = Math.floor(0x100000000 / n) * n;
@@ -220,148 +211,384 @@ const rows = [1, 2, 3, 4, 5, 6];
 			return String(low + randomInt(high - low + 1));
 		});
 
-	const readForm = (): Values => {
+	const splitLines = (text: string) =>
+		text
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter(Boolean);
+
+	const parsePos = (value: string | null): Pos | null => {
+		const match = value?.match(/^(\d{1,3}(?:\.\d)?),(\d{1,3}(?:\.\d)?)$/);
+		return match ? { x: clamp(Number(match[1]), 0, 100), y: clamp(Number(match[2]), 0, 100) } : null;
+	};
+
+	const fixedItem = (list: List) => list.items[list.fixed];
+	const refix = (list: List, item: Item | undefined) => {
+		list.fixed = item ? list.items.indexOf(item) : -1;
+	};
+
+	// form ↔ state
+
+	const readTop = () => {
 		const data = new FormData(form);
-		return Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
+		state.judul = String(data.get("judul") ?? "").trim();
+		state.warna = String(data.get("warna") ?? "kuning");
+		state.suara = data.get("suara") === "1";
+		state.mode = String(data.get("mode") ?? "urut");
+		state.laju = String(data.get("laju") ?? "normal");
 	};
 
-	const setFixed = (n: number, value: string) => {
-		const select = control(`p${n}`) as HTMLSelectElement;
-		select.value = [...select.options].some((o) => o.value === value) ? value : "";
+	const writeTop = () => {
+		control("judul").value = state.judul;
+		const radio = form.querySelector<HTMLInputElement>(`input[name="warna"][value="${state.warna}"]`);
+		if (radio) radio.checked = true;
+		(control("suara") as HTMLInputElement).checked = state.suara;
+		control("mode").value = state.mode;
+		control("laju").value = state.laju;
 	};
 
-	const rebuildFixed = () => {
-		for (const n of rowNumbers) {
-			const select = control(`p${n}`) as HTMLSelectElement;
-			const keep = select.selectedIndex > 0 ? select.options[select.selectedIndex].text : "";
-			const items = parseItems(control(`g${n}`).value);
-			select.length = 1;
-			items.forEach((item, i) => select.add(new Option(item.length > 48 ? `${item.slice(0, 47)}…` : item, String(i + 1))));
-			const match = [...select.options].findIndex((o, i) => i > 0 && o.text === keep);
-			select.selectedIndex = Math.max(match, 0);
-			(form.querySelector(`[data-fixed="${n}"]`) as HTMLElement).hidden = items.length === 0;
+	const options = (choices: Record<string, string>, current: string) =>
+		Object.entries(choices).map(([value, label]) => h("option", { value, selected: value === current && "" }, label));
+
+	const renderItem = (list: List, item: Item, li: number, ii: number) =>
+		h(
+			"li",
+			{ class: `rnd-item${item.on ? "" : " rnd-off"}`, "data-ii": String(ii) },
+			h("button", { type: "button", class: "rnd-handle", "data-drag": "item", "aria-label": `Geser pilihan ${ii + 1}`, title: "Geser (atau panah atas/bawah)" }, "⠿"),
+			h("input", { type: "checkbox", "data-f": "item-on", checked: item.on && "", "aria-label": `Pakai pilihan ${ii + 1}` }),
+			h("input", { type: "text", "data-f": "item-text", value: item.text, maxlength: String(maxText), "aria-label": `Pilihan ${ii + 1} di daftar ${li + 1}` }),
+			h("button", { type: "button", class: "rnd-fix", "data-act": "item-fix", "aria-pressed": String(list.fixed === ii), title: "Hasil tetap untuk rekam ulang" }, "Tetap"),
+			h("button", { type: "button", class: "rnd-del", "data-act": "item-del", "aria-label": `Hapus pilihan ${ii + 1}` }, "×"),
+		);
+
+	const countText = (list: List) => {
+		const active = list.items.filter((item) => item.on && item.text.trim()).length;
+		return `${active} dari ${list.items.length} pilihan aktif${list.fixed >= 0 ? " · hasil tetap" : ""}`;
+	};
+
+	const renderList = (list: List, li: number) => {
+		const last = state.lists.length - 1;
+		const bulk = bulkOpen.has(list);
+		return h(
+			"section",
+			{ class: `rnd-list${list.on ? "" : " rnd-off"}`, "data-li": String(li), "aria-label": `Daftar ${li + 1}` },
+			h(
+				"div",
+				{ class: "rnd-list-head" },
+				h("button", { type: "button", class: "rnd-handle", "data-drag": "list", "aria-label": `Geser daftar ${li + 1}`, title: "Geser (atau panah atas/bawah)" }, "⠿"),
+				h("h2", { class: "rnd-list-title" }, `Daftar ${li + 1}`),
+				h("label", { class: "rnd-switch" }, h("input", { type: "checkbox", "data-f": "list-on", checked: list.on && "" }), h("span", {}, "Tampil")),
+				h("button", { type: "button", class: "rnd-mini", "data-act": "list-up", disabled: li === 0 && "", "aria-label": `Naikkan daftar ${li + 1}` }, "↑"),
+				h("button", { type: "button", class: "rnd-mini", "data-act": "list-down", disabled: li === last && "", "aria-label": `Turunkan daftar ${li + 1}` }, "↓"),
+				h("button", { type: "button", class: "rnd-mini", "data-act": "list-del", hidden: last === 0 && "", "aria-label": `Hapus daftar ${li + 1}` }, "Hapus"),
+			),
+			h("ul", { class: "rnd-items", hidden: bulk && "" }, ...list.items.map((item, ii) => renderItem(list, item, li, ii))),
+			h(
+				"div",
+				{ class: "rnd-new", hidden: bulk && "" },
+				h("input", { type: "text", "data-f": "new-item", maxlength: "4000", placeholder: "Tambah pilihan, lalu Enter", "aria-label": `Tambah pilihan ke daftar ${li + 1}` }),
+				h("button", { type: "button", class: "rnd-mini", "data-act": "item-add" }, "+ Tambah"),
+			),
+			h("textarea", { class: "rnd-bulk", "data-f": "bulk", rows: "8", spellcheck: "false", hidden: !bulk && "", "aria-label": `Semua pilihan daftar ${li + 1}, satu per baris` }, list.items.map((item) => item.text).join("\n")),
+			h(
+				"div",
+				{ class: "rnd-list-foot" },
+				h("span", { class: "rnd-count" }, countText(list)),
+				h("button", { type: "button", class: "rnd-mini", "data-act": "bulk" }, bulk ? "Selesai edit teks" : "Edit sebagai teks"),
+			),
+			h(
+				"div",
+				{ class: "rnd-settings" },
+				h("label", { class: "rnd-field" }, h("span", {}, "Label kecil"), h("input", { "data-f": "label", maxlength: "40", value: list.label })),
+				h("label", { class: "rnd-field" }, h("span", {}, "Ukuran"), h("select", { "data-f": "size" }, ...options(sizes, list.size))),
+				h(
+					"label",
+					{ class: "rnd-field" },
+					h("span", {}, "Warna teks"),
+					h("select", { "data-f": "colour" }, ...options(Object.fromEntries(Object.entries(textColours).map(([k, v]) => [k, v.label])), list.colour)),
+				),
+				h("label", { class: "rnd-field" }, h("span", {}, "Kecepatan"), h("select", { "data-f": "speed" }, ...options(speeds, list.speed))),
+			),
+		);
+	};
+
+	const render = (focus?: string) => {
+		listsEl.replaceChildren(...state.lists.map(renderList));
+		addButton.disabled = state.lists.length >= maxLists;
+		addHint.hidden = state.lists.length < maxLists;
+		if (focus) listsEl.querySelector<HTMLElement>(focus)?.focus();
+	};
+
+	const at = (el: EventTarget | null) => {
+		const target = el as HTMLElement;
+		const card = target.closest<HTMLElement>("[data-li]");
+		const row = target.closest<HTMLElement>("[data-ii]");
+		const li = Number(card?.dataset.li ?? -1);
+		const ii = Number(row?.dataset.ii ?? -1);
+		return { target, card, li, ii, list: state.lists[li] as List | undefined };
+	};
+
+	const refreshCount = (li: number) => {
+		const el = listsEl.querySelector(`[data-li="${li}"] .rnd-count`);
+		if (el) el.textContent = countText(state.lists[li]);
+	};
+
+	const addItems = (li: number, text: string) => {
+		const list = state.lists[li];
+		const lines = splitLines(text).map((line) => line.slice(0, maxText));
+		const room = maxItems - list.items.length;
+		list.items.push(...lines.slice(0, room).map((line) => ({ text: line, on: true })));
+		status.textContent = lines.length > room ? `Maksimal ${maxItems} pilihan per daftar.` : "";
+		render(`[data-li="${li}"] [data-f="new-item"]`);
+	};
+
+	const moveItem = (li: number, from: number, to: number) => {
+		const list = state.lists[li];
+		const keep = fixedItem(list);
+		const [item] = list.items.splice(from, 1);
+		list.items.splice(to, 0, item);
+		refix(list, keep);
+		render(`[data-li="${li}"] [data-ii="${to}"] [data-drag]`);
+	};
+
+	const moveList = (from: number, to: number, focus = "[data-drag]") => {
+		const [list] = state.lists.splice(from, 1);
+		state.lists.splice(to, 0, list);
+		render(`[data-li="${to}"] ${focus}`);
+	};
+
+	const applyBulk = (list: List, text: string) => {
+		const keep = fixedItem(list);
+		const pool = [...list.items];
+		list.items = splitLines(text)
+			.slice(0, maxItems)
+			.map((line) => {
+				const text = line.slice(0, maxText);
+				const i = pool.findIndex((item) => item.text === text);
+				return i >= 0 ? pool.splice(i, 1)[0] : { text, on: true };
+			});
+		refix(list, keep);
+	};
+
+	listsEl.addEventListener("input", (event) => {
+		const { target, li, ii, list } = at(event.target);
+		if (!list) return;
+		const value = (target as HTMLInputElement).value;
+		const field = target.dataset.f;
+		if (field === "item-text") list.items[ii].text = value.trim();
+		else if (field === "label") list.label = value.trim();
+		else if (field === "bulk") applyBulk(list, value);
+		if (field === "item-text" || field === "bulk") refreshCount(li);
+	});
+
+	listsEl.addEventListener("change", (event) => {
+		const { target, card, li, ii, list } = at(event.target);
+		if (!list) return;
+		const input = target as HTMLInputElement;
+		const field = target.dataset.f;
+		if (field === "item-on") {
+			list.items[ii].on = input.checked;
+			target.closest(".rnd-item")?.classList.toggle("rnd-off", !input.checked);
+			refreshCount(li);
+		} else if (field === "list-on") {
+			list.on = input.checked;
+			card?.classList.toggle("rnd-off", !input.checked);
+		} else if (field === "size") list.size = input.value;
+		else if (field === "colour") list.colour = input.value;
+		else if (field === "speed") list.speed = input.value;
+	});
+
+	listsEl.addEventListener("click", (event) => {
+		const { target, li, ii, list } = at(event.target);
+		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
+		if (!list || !act) return;
+		status.textContent = "";
+		if (act === "item-add") {
+			const input = listsEl.querySelector<HTMLInputElement>(`[data-li="${li}"] [data-f="new-item"]`);
+			if (input?.value.trim()) addItems(li, input.value);
+			else input?.focus();
+		} else if (act === "item-del") {
+			const keep = fixedItem(list);
+			list.items.splice(ii, 1);
+			refix(list, keep);
+			const next = Math.min(ii, list.items.length - 1);
+			render(next >= 0 ? `[data-li="${li}"] [data-ii="${next}"] [data-f="item-text"]` : `[data-li="${li}"] [data-f="new-item"]`);
+		} else if (act === "item-fix") {
+			list.fixed = list.fixed === ii ? -1 : ii;
+			render(`[data-li="${li}"] [data-ii="${ii}"] [data-act="item-fix"]`);
+		} else if (act === "list-up" && li > 0) moveList(li, li - 1, '[data-act="list-up"]:not([disabled]), [data-drag]');
+		else if (act === "list-down" && li < state.lists.length - 1) moveList(li, li + 1, '[data-act="list-down"]:not([disabled]), [data-drag]');
+		else if (act === "list-del" && state.lists.length > 1) {
+			state.lists.splice(li, 1);
+			bulkOpen.delete(list);
+			render(`[data-li="${Math.min(li, state.lists.length - 1)}"] [data-drag]`);
+		} else if (act === "bulk") {
+			if (bulkOpen.has(list)) bulkOpen.delete(list);
+			else bulkOpen.add(list);
+			render(`[data-li="${li}"] ${bulkOpen.has(list) ? '[data-f="bulk"]' : '[data-act="bulk"]'}`);
 		}
-	};
+	});
 
-	const setControl = (name: string, value: string) => {
-		if (name === "warna") {
-			const radio = form.querySelector(`input[name="warna"][value="${CSS.escape(value)}"]`) as HTMLInputElement | null;
-			if (radio) radio.checked = true;
-		} else if (name === "suara") {
-			(control(name) as HTMLInputElement).checked = value === "1";
-		} else if (isFixed(name)) {
-			setFixed(Number(name.slice(1)), value);
-		} else {
-			const el = control(name);
-			if (el instanceof HTMLSelectElement) {
-				el.value = [...el.options].some((o) => o.value === value) ? value : el.options[0].value;
-			} else {
-				el.value = el.maxLength > 0 ? value.slice(0, el.maxLength) : value;
-			}
+	listsEl.addEventListener("keydown", (event) => {
+		const { target, li, ii, list } = at(event.target);
+		if (!list) return;
+		const field = target.dataset.f;
+		if (field === "new-item" && event.key === "Enter") {
+			event.preventDefault();
+			if ((target as HTMLInputElement).value.trim()) addItems(li, (target as HTMLInputElement).value);
+		} else if (field === "item-text" && event.key === "Enter") {
+			event.preventDefault();
+			listsEl.querySelector<HTMLElement>(`[data-li="${li}"] [data-ii="${ii + 1}"] [data-f="item-text"], [data-li="${li}"] [data-f="new-item"]`)?.focus();
+		} else if (target.dataset.drag && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+			event.preventDefault();
+			const step = event.key === "ArrowUp" ? -1 : 1;
+			if (target.dataset.drag === "item" && list.items[ii + step]) moveItem(li, ii, ii + step);
+			else if (target.dataset.drag === "list" && state.lists[li + step]) moveList(li, li + step);
 		}
-	};
+	});
 
-	const listFields = (n: number) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`];
-	const listBoxes = () => [...form.querySelectorAll<HTMLFieldSetElement>("[data-list]")];
-	const listCount = () => listBoxes().filter((box) => !box.hidden).length;
+	listsEl.addEventListener("paste", (event) => {
+		const { target, li } = at(event.target);
+		const text = event.clipboardData?.getData("text") ?? "";
+		if (target.dataset.f === "new-item" && /\n/.test(text)) {
+			event.preventDefault();
+			addItems(li, text);
+		}
+	});
 
-	const setListCount = (count: number) => {
-		const shown = Math.min(Math.max(count, 1), rowNumbers.length);
-		listBoxes().forEach((box, i) => {
-			box.hidden = i >= shown;
+	const sortable = (handleSelector: string, itemSelector: string, commit: (el: HTMLElement, from: number, to: number) => void) => {
+		listsEl.addEventListener("pointerdown", (event) => {
+			const handle = (event.target as HTMLElement).closest<HTMLElement>(handleSelector);
+			const el = handle?.closest<HTMLElement>(itemSelector);
+			const box = el?.parentElement;
+			if (!handle || !el || !box || event.button > 0) return;
+			event.preventDefault();
+			const siblings = () => [...box.children].filter((child) => child.matches(itemSelector));
+			const from = siblings().indexOf(el);
+			let x = event.clientX;
+			let y = event.clientY;
+			el.classList.add("rnd-dragging");
+			const hit = () => {
+				const over = document.elementFromPoint(x, y)?.closest<HTMLElement>(itemSelector);
+				if (!over || over === el || over.parentElement !== box) return;
+				const all = siblings();
+				box.insertBefore(el, all.indexOf(over) > all.indexOf(el) ? over.nextSibling : over);
+			};
+			// keep scrolling while the pointer rests near an edge, so tall lists can be dragged on a phone
+			const edgeScroll = () => {
+				const edge = y < 70 ? -1 : y > innerHeight - 70 ? 1 : 0;
+				if (edge) {
+					scrollBy({ top: edge * 14, behavior: "instant" });
+					hit();
+				}
+				frame = requestAnimationFrame(edgeScroll);
+			};
+			let frame = requestAnimationFrame(edgeScroll);
+			const move = (e: PointerEvent) => {
+				x = e.clientX;
+				y = e.clientY;
+				hit();
+			};
+			// moving the row in the DOM drops pointer capture, so follow the pointer on window
+			const end = () => {
+				cancelAnimationFrame(frame);
+				removeEventListener("pointermove", move);
+				removeEventListener("pointerup", end);
+				removeEventListener("pointercancel", end);
+				el.classList.remove("rnd-dragging");
+				const to = siblings().indexOf(el);
+				if (to !== from) commit(el, from, to);
+			};
+			addEventListener("pointermove", move);
+			addEventListener("pointerup", end);
+			addEventListener("pointercancel", end);
 		});
-		form.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach((button) => {
-			button.hidden = shown === 1;
-		});
-		addButton.disabled = shown === rowNumbers.length;
-		addHint.hidden = shown < rowNumbers.length;
 	};
 
-	const usedLists = (get: (name: string) => string | null | undefined) =>
-		Math.max(1, ...rowNumbers.filter((n) => listFields(n).some((name) => (get(name) || defaults[name] || "") !== (defaults[name] || ""))));
+	sortable('[data-drag="list"]', ".rnd-list", (_, from, to) => moveList(from, to));
+	sortable('[data-drag="item"]', ".rnd-item", (el, from, to) => moveItem(Number(el.closest<HTMLElement>("[data-li]")?.dataset.li), from, to));
 
-	const fillForm = (params: URLSearchParams) => {
-		const fixedNames = fields.filter(isFixed);
-		for (const name of fields) {
-			const value = params.get(name);
-			if (value !== null && !fixedNames.includes(name)) setControl(name, value);
-		}
-		rebuildFixed();
-		for (const name of fixedNames) setControl(name, params.get(name) ?? "");
-		(document.getElementById("rnd-advanced") as HTMLDetailsElement).open = fixedNames.some((name) => readForm()[name]);
-		setListCount(usedLists((name) => params.get(name)));
-	};
+	addButton.addEventListener("click", () => {
+		if (state.lists.length >= maxLists) return;
+		state.lists.push(newList());
+		render(`[data-li="${state.lists.length - 1}"] [data-f="new-item"]`);
+	});
 
-	const applyPreset = (name: string) => {
-		const preset = presets[name];
-		setControl("judul", preset.judul ?? "");
-		for (const n of rowNumbers) {
-			setControl(`g${n}`, preset[`g${n}`] ?? "");
-			setControl(`l${n}`, preset[`l${n}`] ?? "");
-			setControl(`u${n}`, preset[`u${n}`] ?? "s");
-			setFixed(n, "");
-		}
-		rebuildFixed();
-		setListCount(usedLists((field) => preset[field]));
-	};
+	// link ↔ state
 
-	const writeLists = (lists: Values[], count: number) => {
-		for (const n of rowNumbers) {
-			const list = lists[n - 1] ?? {};
-			setControl(`g${n}`, list.g ?? "");
-			setControl(`l${n}`, list.l ?? "");
-			setControl(`u${n}`, list.u || "s");
-		}
-		rebuildFixed();
-		for (const n of rowNumbers) setFixed(n, lists[n - 1]?.p ?? "");
-		setListCount(count);
-	};
-
-	const removeList = (n: number) => {
-		const count = listCount();
-		if (count <= 1) return;
-		const values = readForm();
-		const lists = rowNumbers
-			.slice(0, count)
-			.filter((k) => k !== n)
-			.map((k) => ({ g: values[`g${k}`], l: values[`l${k}`], u: values[`u${k}`], p: values[`p${k}`] }));
-		writeLists(lists, count - 1);
-		const next = Math.min(n, count - 1);
-		control(`g${next}`).focus();
-	};
-
-	const addList = () => {
-		const count = listCount();
-		if (count >= rowNumbers.length) return;
-		setListCount(count + 1);
-		control(`g${count + 1}`).focus();
-	};
-
-	const linkFor = (values: Values, open = false, withFixed = true) => {
+	const linkFor = (open = false, withFixed = true) => {
 		const params = new URLSearchParams();
-		for (const name of fields) {
-			if (!withFixed && isFixed(name)) continue;
-			if (values[name] && values[name] !== defaults[name]) params.set(name, values[name]);
-		}
+		if (state.judul) params.set("judul", state.judul);
+		if (state.warna !== "kuning") params.set("warna", state.warna);
+		if (state.suara) params.set("suara", "1");
+		if (state.mode !== "urut") params.set("mode", state.mode);
+		if (state.laju !== "normal") params.set("laju", state.laju);
+		if (state.titlePos) params.set("tj", `${state.titlePos.x},${state.titlePos.y}`);
+		state.lists.forEach((list, i) => {
+			const n = i + 1;
+			params.set(`g${n}`, list.items.map((item) => item.text).join("\n"));
+			const off = list.items.flatMap((item, j) => (item.on ? [] : [j + 1]));
+			if (off.length) params.set(`x${n}`, off.join(","));
+			if (withFixed && list.fixed >= 0) params.set(`p${n}`, String(list.fixed + 1));
+			if (list.label) params.set(`l${n}`, list.label);
+			if (list.size !== "s") params.set(`u${n}`, list.size);
+			if (list.colour) params.set(`c${n}`, list.colour);
+			if (list.speed) params.set(`k${n}`, list.speed);
+			if (!list.on) params.set(`o${n}`, "0");
+			if (list.pos) params.set(`xy${n}`, `${list.pos.x},${list.pos.y}`);
+		});
 		if (open) params.set("tampil", "1");
 		const url = new URL(location.pathname, location.origin);
 		url.search = params.toString();
 		return url;
 	};
 
-	const readConfig = (v: Values): Config => ({
-		rows: rowNumbers
-			.map((n) => ({ items: parseItems(v[`g${n}`]), label: v[`l${n}`], size: v[`u${n}`] || "s", fixed: Number(v[`p${n}`]) || 0 }))
-			.filter((row) => row.items.length > 0),
-		mode: v.mode || "urut",
-		laju: v.laju || "normal",
-		sound: v.suara === "1",
-	});
+	const fromLink = (params: URLSearchParams) => {
+		const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T) => (allowed.includes(value as T) ? (value as T) : fallback);
+		state.judul = (params.get("judul") ?? "").slice(0, 60);
+		state.warna = pick(params.get("warna"), warnas, "kuning");
+		state.suara = params.get("suara") === "1";
+		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
+		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
+		state.titlePos = parsePos(params.get("tj"));
+		const count = Math.max(1, ...[...params.keys()].map((key) => Number(key.match(listParam)?.[2] ?? 0)));
+		let cut = false;
+		state.lists = Array.from({ length: Math.min(count, maxLists) }, (_, i) => {
+			const n = i + 1;
+			const lines = splitLines(params.get(`g${n}`) ?? "");
+			cut ||= lines.length > maxItems || lines.some((line) => line.length > maxText);
+			const list = newList(lines.slice(0, maxItems).map((line) => line.slice(0, maxText)), {
+				label: (params.get(`l${n}`) ?? "").slice(0, 40),
+				size: pick(params.get(`u${n}`), Object.keys(sizes), "s"),
+				colour: pick(params.get(`c${n}`), Object.keys(textColours), ""),
+				speed: pick(params.get(`k${n}`), Object.keys(speeds), ""),
+				on: params.get(`o${n}`) !== "0",
+				pos: parsePos(params.get(`xy${n}`)),
+			});
+			for (const j of (params.get(`x${n}`) ?? "").split(",").map(Number)) if (list.items[j - 1]) list.items[j - 1].on = false;
+			const fixed = Number(params.get(`p${n}`)) - 1;
+			list.fixed = list.items[fixed] ? fixed : -1;
+			return list;
+		});
+		if (cut) status.textContent = `Sebagian isian dipotong: maksimal ${maxItems} pilihan per daftar, ${maxText} huruf per pilihan.`;
+	};
+
+	const applyPreset = (name: string) => {
+		const preset = (presets[name] ?? presets.kosong)();
+		state.judul = preset.judul;
+		state.lists = preset.lists;
+		state.titlePos = null;
+		bulkOpen.clear();
+		writeTop();
+		render();
+	};
+
+	// stage
 
 	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 	const beep = (frequency: number, ms: number, type: OscillatorType, volume: number) => {
-		if (!config.sound) return;
+		if (!state.suara) return;
 		audio ??= new AudioContext();
 		if (audio.state === "suspended") audio.resume().catch(() => undefined);
 		const start = audio.currentTime;
@@ -384,49 +611,53 @@ const rows = [1, 2, 3, 4, 5, 6];
 
 	const rowElements = () => [...rowsEl.children] as HTMLElement[];
 	const valueOf = (el: HTMLElement) => el.querySelector(".rnd-value") as HTMLElement;
+	const durationOf = (list: List) => durations[list.speed] ?? durations[state.laju] ?? durations.normal;
 
-	const buildStage = (v: Values) => {
-		titleEl.textContent = v.judul;
-		titleEl.hidden = !v.judul;
-		stage.className = `rnd-stage rnd-bg-${v.warna || "kuning"}`;
+	const place = (el: HTMLElement, pos: Pos | null) => {
+		el.classList.toggle("rnd-placed", !!pos);
+		el.style.left = pos ? `${pos.x}%` : "";
+		el.style.top = pos ? `${pos.y}%` : "";
+		el.style.setProperty("--rnd-x", pos ? String(pos.x) : "50");
+	};
+
+	const sampleOf = ({ list, pool }: Shown) => expand((fixedItem(list) ?? list.items[pool[0]]).text);
+
+	const buildStage = () => {
+		titleEl.textContent = state.judul;
+		titleEl.hidden = !state.judul;
+		place(titleEl, state.titlePos);
+		stage.className = `rnd-stage rnd-bg-${state.warna}`;
 		rowsEl.replaceChildren(
-			...config.rows.map((row) => {
-				const el = document.createElement("div");
-				el.className = `rnd-row rnd-size-${row.size === "b" ? "b" : "s"}`;
-				if (row.label) {
-					const label = document.createElement("p");
-					label.className = "rnd-label";
-					label.textContent = row.label;
-					el.append(label);
-				}
-				const value = document.createElement("p");
-				value.className = "rnd-value";
-				el.append(value);
+			...shown.map(({ list }) => {
+				const el = h("div", { class: `rnd-row rnd-size-${list.size}`, "data-pos": String(state.lists.indexOf(list)) });
+				el.style.color = textColours[list.colour]?.value ?? "";
+				if (list.label) el.append(h("p", { class: "rnd-label" }, list.label));
+				el.append(h("p", { class: "rnd-value" }));
+				place(el, list.pos);
 				return el;
 			}),
 		);
 		resetRows();
 		stage.dataset.state = "idle";
-		cue.hidden = false;
-		actions.hidden = true;
+		setLayoutMode(false);
 	};
 
 	const resetRows = () => {
 		for (const el of rowElements()) {
 			el.classList.remove("rnd-landed", "rnd-rolling");
-			el.classList.toggle("rnd-wait", config.mode === "urut");
+			el.classList.toggle("rnd-wait", state.mode === "urut");
 			valueOf(el).textContent = "?";
 			delete el.dataset.value;
 		}
 	};
 
-	const decoy = (row: Row, last: string) => {
+	const decoy = ({ list, pool }: Shown, last: string) => {
 		let next = last;
-		for (let i = 0; i < 6 && next === last; i++) next = expand(row.items[randomInt(row.items.length)]);
+		for (let i = 0; i < 6 && next === last; i++) next = expand(list.items[pool[randomInt(pool.length)]].text);
 		return next;
 	};
 
-	const roll = async (el: HTMLElement, row: Row, final: string, duration: number, id: number) => {
+	const roll = async (el: HTMLElement, row: Shown, final: string, duration: number, id: number) => {
 		const value = valueOf(el);
 		const start = performance.now();
 		let last = value.textContent ?? "";
@@ -448,58 +679,121 @@ const rows = [1, 2, 3, 4, 5, 6];
 		ding();
 	};
 
-	const pickFinal = (row: Row) => {
-		const index = row.fixed > 0 && row.fixed <= row.items.length ? row.fixed - 1 : randomInt(row.items.length);
-		return expand(row.items[index]);
+	const pickFinal = ({ list, pool }: Shown) => {
+		const fixed = fixedItem(list);
+		return expand(fixed?.text.trim() ? fixed.text : list.items[pool[randomInt(pool.length)]].text);
 	};
 
-	const challengeLink = (values: string[], warna: string) => {
-		const card: Values = {};
+	const challengeLink = (values: string[]) => {
+		const card: Record<string, string> = {};
 		values.forEach((value, i) => {
-			const label = config.rows[i].label;
+			const label = shown[i].list.label;
 			const number = Number(value.match(/\d+/)?.[0] ?? 0);
 			if (/halaman/i.test(value)) {
 				if (number >= 1 && number <= 99999) card.halaman ??= String(number);
 			} else if (/besok/i.test(value)) card.hari ??= "1";
 			else if (/hari/i.test(value)) {
 				if (number >= 1 && number <= 999) card.hari ??= String(number);
-			}
-			else if (/target|nilai/i.test(`${label} ${value}`)) card.target ??= value.replace(/^.*?(target|nilai)\s*:?\s*/i, "").slice(0, 8);
+			} else if (/target|nilai/i.test(`${label} ${value}`)) card.target ??= value.replace(/^.*?(target|nilai)\s*:?\s*/i, "").slice(0, 8);
 			else card.materi ??= value.slice(0, 60);
 		});
 		if (!card.materi || !(card.halaman || card.hari || card.target)) return null;
 		const params = new URLSearchParams(card);
-		if (warna && warna !== "kuning") params.set("warna", warna);
+		if (state.warna !== "kuning") params.set("warna", state.warna);
 		params.set("tampil", "1");
 		return `https://gareth.my.id/challenge/?${params}`;
 	};
 
 	const shuffle = async () => {
-		if (stage.hidden || stage.dataset.state === "shuffling") return;
+		if (stage.hidden || stage.dataset.state === "shuffling" || stage.dataset.mode === "layout") return;
 		const id = ++shuffleId;
-		const duration = durations[config.laju] ?? durations.normal;
 		const elements = rowElements();
-		const finals = config.rows.map(pickFinal);
+		const finals = shown.map(pickFinal);
 		stage.dataset.state = "shuffling";
 		cue.hidden = true;
 		actions.hidden = true;
 		resetRows();
-		if (config.mode === "bareng") {
-			await Promise.all(elements.map((el, i) => roll(el, config.rows[i], finals[i], duration * (1 + 0.6 * i), id)));
+		if (state.mode === "bareng") {
+			await Promise.all(elements.map((el, i) => roll(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
 		} else {
 			for (const [i, el] of elements.entries()) {
-				await roll(el, config.rows[i], finals[i], duration, id);
+				const duration = durationOf(shown[i].list);
+				await roll(el, shown[i], finals[i], duration, id);
 				if (id !== shuffleId) return;
 				if (i < elements.length - 1) await sleep(duration * 0.2);
 			}
 		}
 		if (id !== shuffleId) return;
-		const link = challengeLink(finals, readForm().warna);
+		const link = challengeLink(finals);
 		cardLink.hidden = !link;
 		if (link) cardLink.href = link;
 		stage.dataset.state = "done";
 		actions.hidden = false;
 	};
+
+	const setLayoutMode = (on: boolean) => {
+		if (on) {
+			shuffleId++;
+			stage.dataset.mode = "layout";
+			stage.dataset.state = "idle";
+			for (const [i, el] of rowElements().entries()) {
+				el.classList.remove("rnd-wait", "rnd-rolling", "rnd-landed");
+				valueOf(el).textContent = el.dataset.value ?? sampleOf(shown[i]);
+			}
+		} else {
+			delete stage.dataset.mode;
+		}
+		titleEl.tabIndex = on ? 0 : -1;
+		for (const el of rowElements()) el.tabIndex = on ? 0 : -1;
+		layoutBar.hidden = !on;
+		cue.hidden = on || stage.dataset.state !== "idle";
+		actions.hidden = on || stage.dataset.state !== "done";
+	};
+
+	const leaveLayout = () => {
+		setLayoutMode(false);
+		resetRows();
+		stage.dataset.state = "idle";
+		cue.hidden = false;
+		actions.hidden = true;
+		stage.focus({ preventScroll: true });
+	};
+
+	const savePos = (el: HTMLElement) => {
+		const pos = el.classList.contains("rnd-placed") ? { x: Math.round(parseFloat(el.style.left) * 10) / 10, y: Math.round(parseFloat(el.style.top) * 10) / 10 } : null;
+		if (el.dataset.pos === "title") state.titlePos = pos;
+		else state.lists[Number(el.dataset.pos)].pos = pos;
+		history.replaceState(null, "", linkFor(true));
+	};
+
+	const moveTo = (el: HTMLElement, x: number, y: number) => {
+		const rect = stage.getBoundingClientRect();
+		place(el, { x: clamp(((x - rect.left) / rect.width) * 100, 0, 100), y: clamp(((y - rect.top) / rect.height) * 100, 0, 100) });
+	};
+
+	stage.addEventListener("pointerdown", (event) => {
+		if (stage.dataset.mode !== "layout") return;
+		const el = (event.target as HTMLElement).closest<HTMLElement>("[data-pos]");
+		if (!el || el.hidden) return;
+		event.preventDefault();
+		el.setPointerCapture(event.pointerId);
+		const box = el.getBoundingClientRect();
+		const dx = event.clientX - (box.left + box.width / 2);
+		const dy = event.clientY - (box.top + box.height / 2);
+		el.classList.add("rnd-dragging");
+		moveTo(el, event.clientX - dx, event.clientY - dy);
+		const move = (e: PointerEvent) => moveTo(el, e.clientX - dx, e.clientY - dy);
+		const end = () => {
+			el.removeEventListener("pointermove", move);
+			el.removeEventListener("pointerup", end);
+			el.removeEventListener("pointercancel", end);
+			el.classList.remove("rnd-dragging");
+			savePos(el);
+		};
+		el.addEventListener("pointermove", move);
+		el.addEventListener("pointerup", end);
+		el.addEventListener("pointercancel", end);
+	});
 
 	const requestWakeLock = async () => {
 		if (!("wakeLock" in navigator) || stage.hidden) return;
@@ -521,21 +815,23 @@ const rows = [1, 2, 3, 4, 5, 6];
 		});
 	};
 
-	const open = async (fullscreen: boolean) => {
-		const values = readForm();
-		config = readConfig(values);
-		if (!config.rows.length) {
-			status.textContent = "Isi minimal satu daftar.";
-			control("g1").focus();
+	const open = async (fullscreen: boolean, layout = false) => {
+		readTop();
+		shown = state.lists
+			.map((list) => ({ list, pool: list.items.flatMap((item, j) => (item.on && item.text.trim() ? [j] : [])) }))
+			.filter(({ list, pool }) => list.on && pool.length > 0);
+		if (!shown.length) {
+			status.textContent = "Isi minimal satu daftar yang tampil, dengan satu pilihan aktif.";
 			return;
 		}
 		status.textContent = "";
-		buildStage(values);
+		buildStage();
 		stage.hidden = false;
 		setBackgroundInert(true);
 		document.documentElement.classList.add("rnd-open");
 		stage.focus({ preventScroll: true });
-		history.replaceState(null, "", linkFor(values, true));
+		history.replaceState(null, "", linkFor(true));
+		if (layout) setLayoutMode(true);
 		if (fullscreen && stage.requestFullscreen && !document.fullscreenElement) {
 			await stage.requestFullscreen().catch(() => undefined);
 			if (stage.hidden && document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -546,13 +842,14 @@ const rows = [1, 2, 3, 4, 5, 6];
 	const hide = () => {
 		if (stage.hidden) return;
 		shuffleId++;
+		setLayoutMode(false);
 		stage.hidden = true;
 		setBackgroundInert(false);
 		document.documentElement.classList.remove("rnd-open");
 		if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
 		wakeLock?.release().catch(() => undefined);
 		wakeLock = null;
-		history.replaceState(null, "", linkFor(readForm()));
+		history.replaceState(null, "", linkFor());
 		(form.querySelector('button[type="submit"]') as HTMLButtonElement).focus();
 	};
 
@@ -561,18 +858,11 @@ const rows = [1, 2, 3, 4, 5, 6];
 		open(true);
 	});
 
-	form.addEventListener("input", (event) => {
-		if (event.target instanceof HTMLTextAreaElement) rebuildFixed();
+	form.addEventListener("change", (event) => {
+		if (!listsEl.contains(event.target as Node)) readTop();
 	});
 
-	addButton.addEventListener("click", addList);
-
-	form.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach((button) =>
-		button.addEventListener("click", () => {
-			removeList(Number(button.dataset.remove));
-			status.textContent = "";
-		}),
-	);
+	(document.getElementById("rnd-layout") as HTMLButtonElement).addEventListener("click", () => open(false, true));
 
 	document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) =>
 		button.addEventListener("click", () => {
@@ -581,13 +871,13 @@ const rows = [1, 2, 3, 4, 5, 6];
 		}),
 	);
 
-	copyButton.addEventListener("click", async () => {
-		const values = readForm();
-		const url = linkFor(values, false, false).href;
-		history.replaceState(null, "", linkFor(values));
+	(document.getElementById("rnd-copy") as HTMLButtonElement).addEventListener("click", async () => {
+		readTop();
+		const url = linkFor(false, false).href;
+		history.replaceState(null, "", linkFor());
 		try {
 			await navigator.clipboard.writeText(url);
-			status.textContent = fields.some((name) => isFixed(name) && values[name]) ? "Link disalin, tanpa hasil tetap." : "Link disalin.";
+			status.textContent = state.lists.some((list) => list.fixed >= 0) ? "Link disalin, tanpa hasil tetap." : "Link disalin.";
 		} catch {
 			status.textContent = url;
 		}
@@ -597,17 +887,42 @@ const rows = [1, 2, 3, 4, 5, 6];
 		const target = event.target as HTMLElement;
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
 		if (act === "back") hide();
-		else if (act === "shuffle" || !target.closest(".rnd-actions")) shuffle();
+		else if (act === "layout") setLayoutMode(true);
+		else if (act === "layout-done") leaveLayout();
+		else if (act === "layout-reset") {
+			state.titlePos = null;
+			for (const list of state.lists) list.pos = null;
+			place(titleEl, null);
+			for (const el of rowElements()) place(el, null);
+			history.replaceState(null, "", linkFor(true));
+		} else if (stage.dataset.mode !== "layout" && (act === "shuffle" || !target.closest(".rnd-actions"))) shuffle();
 	});
 
 	document.addEventListener("keydown", (event) => {
 		if (stage.hidden || event.metaKey || event.ctrlKey || event.altKey) return;
-		const onControl = (event.target as HTMLElement).closest(".rnd-actions button, .rnd-actions a");
-		if (event.key === "Escape") hide();
-		else if ((event.key === " " || event.key === "Enter") && !onControl) {
+		const target = event.target as HTMLElement;
+		const onControl = target.closest(".rnd-actions button, .rnd-actions a");
+		const layout = stage.dataset.mode === "layout";
+		if (layout && target.dataset.pos && event.key.startsWith("Arrow")) {
+			event.preventDefault();
+			const step = event.shiftKey ? 5 : 1;
+			const box = target.getBoundingClientRect();
+			const rect = stage.getBoundingClientRect();
+			const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+			const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+			moveTo(target, box.left + box.width / 2 + (dx * rect.width) / 100, box.top + box.height / 2 + (dy * rect.height) / 100);
+			savePos(target);
+		} else if (event.key === "Escape") {
+			if (layout) leaveLayout();
+			else hide();
+		} else if ((event.key === " " || event.key === "Enter") && !onControl && !layout) {
 			event.preventDefault();
 			shuffle();
 		} else if (event.key === "f" || event.key === "F") toggleFullscreen();
+		else if ((event.key === "p" || event.key === "P") && stage.dataset.state !== "shuffling") {
+			if (layout) leaveLayout();
+			else setLayoutMode(true);
+		}
 	});
 
 	document.addEventListener("fullscreenchange", () => {
@@ -620,14 +935,17 @@ const rows = [1, 2, 3, 4, 5, 6];
 	});
 
 	const params = new URLSearchParams(location.search);
-	if ([...params.keys()].some((key) => fields.includes(key))) fillForm(params);
-	else applyPreset("belajar");
+	if ([...params.keys()].some((key) => topParams.includes(key) || listParam.test(key))) {
+		fromLink(params);
+		writeTop();
+		render();
+	} else applyPreset("belajar");
 	if (params.get("tampil") === "1") open(false);
 </script>
 
 <style>
 	.rnd-form-wrap {
-		max-width: 52rem;
+		max-width: 60rem;
 	}
 
 	.rnd-presets {
@@ -642,45 +960,215 @@ const rows = [1, 2, 3, 4, 5, 6];
 
 	.rnd-form {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 		gap: 1.25rem;
 	}
 
-	.rnd-wide {
-		grid-column: 1 / -1;
+	.rnd-lists {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+		gap: 1.25rem;
+		align-items: start;
 	}
 
-	.rnd-row-field {
-		position: relative;
+	.rnd-lists :global(button) {
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.rnd-lists :global(.rnd-list) {
 		display: grid;
 		gap: 0.75rem;
-		margin: 0;
-		padding: 0.9rem 1rem 1rem;
+		padding: 0.75rem 1rem 1rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
+		background: var(--surface);
 	}
 
-	.rnd-row-field[hidden],
-	.rnd-remove[hidden] {
-		display: none;
+	.rnd-lists :global(.rnd-list.rnd-off) {
+		opacity: 0.55;
 	}
 
-	.rnd-form .rnd-remove {
-		position: absolute;
-		top: -0.85rem;
-		right: 0.75rem;
-		padding: 0.15rem 0.6rem;
+	.rnd-lists :global(.rnd-dragging) {
+		outline: 2px dashed var(--accent);
+		outline-offset: 2px;
+		opacity: 0.85;
+	}
+
+	.rnd-lists :global(.rnd-list-head) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.rnd-lists :global(.rnd-list-title) {
+		flex: 1;
+		margin: 0;
+		font-family: var(--font);
+		font-size: 1rem;
+		font-weight: 700;
+	}
+
+	.rnd-lists :global(.rnd-handle) {
+		padding: 0.2rem 0.35rem;
+		border: 0;
+		border-radius: 0.3rem;
+		color: var(--fg-muted);
+		font-size: 1.1rem;
+		line-height: 1;
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.rnd-lists :global(.rnd-handle:active) {
+		cursor: grabbing;
+	}
+
+	.rnd-lists :global(.rnd-switch) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font-size: 0.85rem;
+		color: var(--fg-muted);
+		cursor: pointer;
+	}
+
+	.rnd-lists :global(.rnd-mini) {
+		padding: 0.2rem 0.6rem;
 		border: 1px solid var(--border);
 		border-radius: 999px;
-		background: var(--bg);
 		color: var(--fg-muted);
 		font-size: 0.8rem;
 	}
 
-	.rnd-form .rnd-remove:hover,
-	.rnd-form .rnd-remove:focus-visible {
+	.rnd-lists :global(.rnd-mini:hover:not(:disabled)),
+	.rnd-lists :global(.rnd-mini:focus-visible) {
 		border-color: var(--accent);
 		color: var(--accent);
+	}
+
+	.rnd-lists :global(.rnd-mini:disabled) {
+		opacity: 0.35;
+		cursor: default;
+	}
+
+	.rnd-lists :global([hidden]) {
+		display: none;
+	}
+
+	.rnd-lists :global(.rnd-items) {
+		display: grid;
+		gap: 0.3rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.rnd-lists :global(.rnd-item) {
+		display: grid;
+		grid-template-columns: auto auto 1fr auto auto;
+		align-items: center;
+		gap: 0.35rem;
+		border-radius: 0.35rem;
+		background: var(--surface);
+	}
+
+	.rnd-lists :global(.rnd-item.rnd-off [data-f="item-text"]) {
+		color: var(--fg-muted);
+		text-decoration: line-through;
+	}
+
+	.rnd-lists :global(input[type="text"]),
+	.rnd-lists :global(input:not([type])),
+	.rnd-lists :global(textarea),
+	.rnd-lists :global(select) {
+		width: 100%;
+		min-width: 0;
+		padding: 0.4rem 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 0.35rem;
+		background: var(--bg);
+		color: var(--fg);
+		font: inherit;
+		font-size: 0.95rem;
+	}
+
+	.rnd-lists :global(input[type="checkbox"]) {
+		width: 1.05rem;
+		height: 1.05rem;
+		accent-color: var(--accent);
+	}
+
+	.rnd-lists :global(.rnd-fix) {
+		padding: 0.2rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		color: var(--fg-muted);
+		font-size: 0.75rem;
+	}
+
+	.rnd-lists :global(.rnd-fix[aria-pressed="true"]) {
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--accent-fg);
+	}
+
+	.rnd-lists :global(.rnd-del) {
+		width: 1.8rem;
+		padding: 0.1rem 0;
+		border: 0;
+		border-radius: 999px;
+		color: var(--fg-muted);
+		font-size: 1.1rem;
+		line-height: 1;
+	}
+
+	.rnd-lists :global(.rnd-del:hover),
+	.rnd-lists :global(.rnd-del:focus-visible) {
+		color: var(--accent);
+	}
+
+	.rnd-lists :global(.rnd-new) {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.4rem;
+	}
+
+	.rnd-lists :global(.rnd-bulk) {
+		resize: vertical;
+		line-height: 1.45;
+	}
+
+	.rnd-lists :global(.rnd-list-foot) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	.rnd-lists :global(.rnd-count) {
+		font-size: 0.8rem;
+		color: var(--fg-muted);
+	}
+
+	.rnd-lists :global(.rnd-settings) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+		gap: 0.5rem;
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--border);
+	}
+
+	.rnd-lists :global(.rnd-settings .rnd-field) {
+		font-size: 0.8rem;
+	}
+
+	.rnd-lists :global(:focus-visible) {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
 	}
 
 	.rnd-add-row {
@@ -695,22 +1183,10 @@ const rows = [1, 2, 3, 4, 5, 6];
 		cursor: not-allowed;
 	}
 
-	.rnd-row-field legend {
-		padding: 0 0.35rem;
-		font-weight: 700;
-	}
-
-	.rnd-row-field legend small,
 	.rnd-field small {
 		font-size: 0.8em;
 		font-weight: 400;
 		color: var(--fg-muted);
-	}
-
-	.rnd-pair {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0.75rem;
 	}
 
 	.rnd-field {
@@ -721,13 +1197,8 @@ const rows = [1, 2, 3, 4, 5, 6];
 		color: var(--fg-muted);
 	}
 
-	.rnd-field[hidden] {
-		display: none;
-	}
-
-	.rnd-field input:not([type="radio"]),
-	.rnd-field textarea,
-	.rnd-field select {
+	.rnd-form > .rnd-field input,
+	.rnd-advanced select {
 		width: 100%;
 		padding: 0.6rem 0.75rem;
 		border: 1px solid var(--border);
@@ -736,11 +1207,6 @@ const rows = [1, 2, 3, 4, 5, 6];
 		color: var(--fg);
 		font: inherit;
 		font-size: 1rem;
-	}
-
-	.rnd-field textarea {
-		resize: vertical;
-		line-height: 1.45;
 	}
 
 	.rnd-field :focus-visible {
@@ -805,7 +1271,7 @@ const rows = [1, 2, 3, 4, 5, 6];
 		cursor: pointer;
 	}
 
-	.rnd-form button:not(.btn-primary):not(.rnd-remove):not(:hover),
+	.rnd-form button:not(.btn-primary):not(.rnd-fix[aria-pressed="true"]):not(:hover),
 	.rnd-presets button:not(:hover) {
 		background: transparent;
 	}
@@ -880,6 +1346,36 @@ const rows = [1, 2, 3, 4, 5, 6];
 		visibility: hidden;
 	}
 
+	.rnd-stage :global(.rnd-placed),
+	.rnd-rows :global(.rnd-row.rnd-placed) {
+		position: absolute;
+		z-index: 1;
+		width: max-content;
+		/* wrap rather than run past the nearer edge of the screen */
+		max-width: calc(2% * min(var(--rnd-x, 50), 100 - var(--rnd-x, 50)) - 1rem);
+		transform: translate(-50%, -50%);
+	}
+
+	.rnd-stage[data-mode="layout"] {
+		cursor: default;
+	}
+
+	.rnd-stage[data-mode="layout"] :global([data-pos]:not([hidden])) {
+		outline: 2px dashed currentColor;
+		outline-offset: 0.3em;
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.rnd-stage[data-mode="layout"] :global(.rnd-dragging) {
+		cursor: grabbing;
+		opacity: 0.8;
+	}
+
+	.rnd-stage[data-mode="layout"] :global([data-pos]:focus-visible) {
+		outline-style: solid;
+	}
+
 	.rnd-rows {
 		display: flex;
 		flex: 1;
@@ -916,6 +1412,10 @@ const rows = [1, 2, 3, 4, 5, 6];
 		font-variant-numeric: tabular-nums;
 	}
 
+	.rnd-rows :global(.rnd-size-k .rnd-value) {
+		font-size: min(4.5vw, 5.5vh);
+	}
+
 	.rnd-rows :global(.rnd-size-s .rnd-value) {
 		font-size: min(6.5vw, 8vh);
 	}
@@ -944,6 +1444,8 @@ const rows = [1, 2, 3, 4, 5, 6];
 	}
 
 	.rnd-bottom {
+		position: relative;
+		z-index: 2;
 		min-height: 3rem;
 	}
 
@@ -962,9 +1464,15 @@ const rows = [1, 2, 3, 4, 5, 6];
 	.rnd-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		justify-content: center;
 		gap: 0.6rem;
 		opacity: 0.85;
+	}
+
+	.rnd-layout-note {
+		font-size: 0.9rem;
+		font-weight: 700;
 	}
 
 	.rnd-actions button,
@@ -998,6 +1506,10 @@ const rows = [1, 2, 3, 4, 5, 6];
 
 		.rnd-rows :global(.rnd-label) {
 			font-size: min(5vw, 3vh);
+		}
+
+		.rnd-rows :global(.rnd-size-k .rnd-value) {
+			font-size: min(6.5vw, 4vh);
 		}
 
 		.rnd-rows :global(.rnd-size-s .rnd-value) {
