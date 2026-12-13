@@ -14,7 +14,8 @@
     "deploy": "astro build && . \"$HOME/.env\" && CLOUDFLARE_API_TOKEN=\"$CLOUDFLARE_API_TOKEN_PERSONAL\" CLOUDFLARE_ACCOUNT_ID=\"$CLOUDFLARE_ACCOUNT_ID_PERSONAL\" wrangler pages deploy dist --project-name personal-web --branch main --commit-dirty=true",
     "dev:acak": "astro dev --root acak",
     "build:acak": "astro build --root acak",
-    "deploy:acak": "astro build --root acak && . \"$HOME/.env\" && CLOUDFLARE_API_TOKEN=\"$CLOUDFLARE_API_TOKEN_PERSONAL\" CLOUDFLARE_ACCOUNT_ID=\"$CLOUDFLARE_ACCOUNT_ID_PERSONAL\" wrangler pages deploy acak/dist --project-name acak --branch main --commit-dirty=true"
+    "preview:acak": "astro build --root acak && cd acak && wrangler pages dev dist --port 8788",
+    "deploy:acak": "astro build --root acak && . \"$HOME/.env\" && cd acak && CLOUDFLARE_API_TOKEN=\"$CLOUDFLARE_API_TOKEN_PERSONAL\" CLOUDFLARE_ACCOUNT_ID=\"$CLOUDFLARE_ACCOUNT_ID_PERSONAL\" wrangler pages deploy dist --project-name acak --branch main --commit-dirty=true"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
