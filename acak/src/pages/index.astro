@@ -6,7 +6,7 @@ const colours = [
 	{ value: "hitam", label: "Hitam" },
 	{ value: "putih", label: "Putih" },
 ];
-const rows = [1, 2, 3, 4];
+const rows = [1, 2, 3, 4, 5, 6];
 ---
 
 <Page title="Acak Tantangan" description="Pengacak tantangan yang kamu isi sendiri, siap direkam kamera.">
@@ -32,10 +32,11 @@ const rows = [1, 2, 3, 4];
 				</label>
 				{
 					rows.map((n) => (
-						<fieldset class="rnd-row-field">
-							<legend>
-								Daftar {n} {n > 1 && <small>(opsional)</small>}
-							</legend>
+						<fieldset class="rnd-row-field" data-list={n} hidden={n > 4}>
+							<legend>Daftar {n}</legend>
+							<button type="button" class="rnd-remove" data-remove={n} aria-label={`Hapus daftar ${n}`}>
+								Hapus
+							</button>
 							<label class="rnd-field">
 								<span>Pilihan, satu per baris</span>
 								<textarea name={`g${n}`} rows="6" maxlength="2000" spellcheck="false"></textarea>
@@ -58,6 +59,10 @@ const rows = [1, 2, 3, 4];
 						</fieldset>
 					))
 				}
+				<div class="rnd-wide rnd-add-row">
+					<button type="button" class="btn" id="rnd-add">+ Tambah daftar</button>
+					<span class="rnd-hint" id="rnd-add-hint" hidden>Maksimal {rows.length} daftar.</span>
+				</div>
 				<fieldset class="rnd-field rnd-wide rnd-colours">
 					<legend>Warna latar</legend>
 					{
@@ -141,7 +146,7 @@ const rows = [1, 2, 3, 4];
 	type Row = { items: string[]; label: string; size: string; fixed: number };
 	type Config = { rows: Row[]; mode: string; laju: string; sound: boolean };
 
-	const rowNumbers = [1, 2, 3, 4];
+	const rowNumbers = [1, 2, 3, 4, 5, 6];
 	const fields = [
 		"judul",
 		"warna",
@@ -150,7 +155,7 @@ const rows = [1, 2, 3, 4];
 		"laju",
 		...rowNumbers.flatMap((n) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`]),
 	];
-	const defaults: Values = { warna: "kuning", mode: "urut", laju: "normal", u1: "s", u2: "s", u3: "s", u4: "s" };
+	const defaults: Values = { warna: "kuning", mode: "urut", laju: "normal", ...Object.fromEntries(rowNumbers.map((n) => [`u${n}`, "s"])) };
 	const durations: Record<string, number> = { cepat: 900, normal: 1600, lambat: 2600 };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 
@@ -182,6 +187,8 @@ const rows = [1, 2, 3, 4];
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
 	const copyButton = document.getElementById("rnd-copy") as HTMLButtonElement;
+	const addButton = document.getElementById("rnd-add") as HTMLButtonElement;
+	const addHint = document.getElementById("rnd-add-hint") as HTMLSpanElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 	let config: Config = { rows: [], mode: "urut", laju: "normal", sound: false };
@@ -254,6 +261,25 @@ const rows = [1, 2, 3, 4];
 		}
 	};
 
+	const listFields = (n: number) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`];
+	const listBoxes = () => [...form.querySelectorAll<HTMLFieldSetElement>("[data-list]")];
+	const listCount = () => listBoxes().filter((box) => !box.hidden).length;
+
+	const setListCount = (count: number) => {
+		const shown = Math.min(Math.max(count, 1), rowNumbers.length);
+		listBoxes().forEach((box, i) => {
+			box.hidden = i >= shown;
+		});
+		form.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach((button) => {
+			button.hidden = shown === 1;
+		});
+		addButton.disabled = shown === rowNumbers.length;
+		addHint.hidden = shown < rowNumbers.length;
+	};
+
+	const usedLists = (get: (name: string) => string | null | undefined) =>
+		Math.max(1, ...rowNumbers.filter((n) => listFields(n).some((name) => (get(name) || defaults[name] || "") !== (defaults[name] || ""))));
+
 	const fillForm = (params: URLSearchParams) => {
 		const fixedNames = fields.filter(isFixed);
 		for (const name of fields) {
@@ -263,6 +289,7 @@ const rows = [1, 2, 3, 4];
 		rebuildFixed();
 		for (const name of fixedNames) setControl(name, params.get(name) ?? "");
 		(document.getElementById("rnd-advanced") as HTMLDetailsElement).open = fixedNames.some((name) => readForm()[name]);
+		setListCount(usedLists((name) => params.get(name)));
 	};
 
 	const applyPreset = (name: string) => {
@@ -275,12 +302,45 @@ const rows = [1, 2, 3, 4];
 			setFixed(n, "");
 		}
 		rebuildFixed();
+		setListCount(usedLists((field) => preset[field]));
 	};
 
-	const linkFor = (values: Values, open = false, withRig = true) => {
+	const writeLists = (lists: Values[], count: number) => {
+		for (const n of rowNumbers) {
+			const list = lists[n - 1] ?? {};
+			setControl(`g${n}`, list.g ?? "");
+			setControl(`l${n}`, list.l ?? "");
+			setControl(`u${n}`, list.u || "s");
+		}
+		rebuildFixed();
+		for (const n of rowNumbers) setFixed(n, lists[n - 1]?.p ?? "");
+		setListCount(count);
+	};
+
+	const removeList = (n: number) => {
+		const count = listCount();
+		if (count <= 1) return;
+		const values = readForm();
+		const lists = rowNumbers
+			.slice(0, count)
+			.filter((k) => k !== n)
+			.map((k) => ({ g: values[`g${k}`], l: values[`l${k}`], u: values[`u${k}`], p: values[`p${k}`] }));
+		writeLists(lists, count - 1);
+		const next = Math.min(n, count - 1);
+		control(`g${next}`).focus();
+	};
+
+	const addList = () => {
+		const count = listCount();
+		if (count >= rowNumbers.length) return;
+		setListCount(count + 1);
+		control(`g${count + 1}`).focus();
+	};
+
+	const linkFor = (values: Values, open = false, withFixed = true) => {
 		const params = new URLSearchParams();
 		for (const name of fields) {
-			if (!withRig && isFixed(name)) continue;
+			if (!withFixed && isFixed(name)) continue;
 			if (values[name] && values[name] !== defaults[name]) params.set(name, values[name]);
 		}
 		if (open) params.set("tampil", "1");
@@ -505,6 +565,15 @@ const rows = [1, 2, 3, 4];
 		if (event.target instanceof HTMLTextAreaElement) rebuildFixed();
 	});
 
+	addButton.addEventListener("click", addList);
+
+	form.querySelectorAll<HTMLButtonElement>("[data-remove]").forEach((button) =>
+		button.addEventListener("click", () => {
+			removeList(Number(button.dataset.remove));
+			status.textContent = "";
+		}),
+	);
+
 	document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) =>
 		button.addEventListener("click", () => {
 			applyPreset(button.dataset.preset ?? "kosong");
@@ -582,12 +651,48 @@ const rows = [1, 2, 3, 4];
 	}
 
 	.rnd-row-field {
+		position: relative;
 		display: grid;
 		gap: 0.75rem;
 		margin: 0;
 		padding: 0.9rem 1rem 1rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
+	}
+
+	.rnd-row-field[hidden],
+	.rnd-remove[hidden] {
+		display: none;
+	}
+
+	.rnd-form .rnd-remove {
+		position: absolute;
+		top: -0.85rem;
+		right: 0.75rem;
+		padding: 0.15rem 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--bg);
+		color: var(--fg-muted);
+		font-size: 0.8rem;
+	}
+
+	.rnd-form .rnd-remove:hover,
+	.rnd-form .rnd-remove:focus-visible {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.rnd-add-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.rnd-form #rnd-add:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
 	}
 
 	.rnd-row-field legend {
@@ -700,7 +805,7 @@ const rows = [1, 2, 3, 4];
 		cursor: pointer;
 	}
 
-	.rnd-form button:not(.btn-primary):not(:hover),
+	.rnd-form button:not(.btn-primary):not(.rnd-remove):not(:hover),
 	.rnd-presets button:not(:hover) {
 		background: transparent;
 	}
