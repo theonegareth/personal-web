@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # project map
 .project-map/
+
+# wrangler local state
+.wrangler/

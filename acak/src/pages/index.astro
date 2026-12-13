@@ -1,21 +1,21 @@
 ---
-import Base from "../../layouts/Base.astro";
+import Page from "../layouts/Page.astro";
 
 const colours = [
 	{ value: "kuning", label: "Kuning" },
 	{ value: "hitam", label: "Hitam" },
 	{ value: "putih", label: "Putih" },
 ];
-const reels = [1, 2, 3, 4];
+const rows = [1, 2, 3, 4];
 ---
 
-<Base title="Mesin Acak" description="Mesin acak tantangan yang kamu isi sendiri, siap direkam kamera.">
+<Page title="Acak Tantangan" description="Pengacak tantangan yang kamu isi sendiri, siap direkam kamera.">
 	<section class="hero" lang="id">
 		<div class="wrap rnd-form-wrap">
-			<p class="eyebrow">Mesin acak</p>
-			<h1>Putar tantanganmu, siap direkam</h1>
+			<p class="eyebrow">Tantangan acak</p>
+			<h1>Acak tantanganmu, siap direkam</h1>
 			<p class="lede">
-				Isi tiap gulungan, satu pilihan per baris. Buka mesin, mulai rekam, lalu tekan spasi atau ketuk layar.
+				Isi tiap daftar, satu pilihan per baris. Buka layar, mulai rekam, lalu tekan spasi atau ketuk.
 			</p>
 
 			<div class="rnd-presets" role="group" aria-label="Contoh isian">
@@ -31,10 +31,10 @@ const reels = [1, 2, 3, 4];
 					<input name="judul" maxlength="60" placeholder="Challenge Belajar Matkul Random" />
 				</label>
 				{
-					reels.map((n) => (
-						<fieldset class="rnd-reel-field">
+					rows.map((n) => (
+						<fieldset class="rnd-row-field">
 							<legend>
-								Gulungan {n} {n > 1 && <small>(opsional)</small>}
+								Daftar {n} {n > 1 && <small>(opsional)</small>}
 							</legend>
 							<label class="rnd-field">
 								<span>Pilihan, satu per baris</span>
@@ -71,7 +71,7 @@ const reels = [1, 2, 3, 4];
 				</fieldset>
 				<label class="rnd-check rnd-wide">
 					<input type="checkbox" name="suara" value="1" />
-					<span>Bunyi saat berputar</span>
+					<span>Bunyi saat mengacak</span>
 				</label>
 
 				<details class="rnd-advanced rnd-wide" id="rnd-advanced">
@@ -81,7 +81,7 @@ const reels = [1, 2, 3, 4];
 							<span>Cara berhenti</span>
 							<select name="mode">
 								<option value="urut">Muncul satu per satu</option>
-								<option value="bareng">Berputar bersama, berhenti bergantian</option>
+								<option value="bareng">Semua teracak, berhenti bergantian</option>
 							</select>
 						</label>
 						<label class="rnd-field">
@@ -93,13 +93,13 @@ const reels = [1, 2, 3, 4];
 							</select>
 						</label>
 						<p class="rnd-hint rnd-wide">
-							Hasil tetap, untuk rekam ulang: mesin berhenti di pilihan yang kamu tentukan. Biarkan "Acak" untuk hasil
+							Hasil tetap, untuk rekam ulang: layar berhenti di pilihan yang kamu tentukan. Biarkan "Acak" untuk hasil
 							yang adil.
 						</p>
 						{
-							reels.map((n) => (
-								<label class="rnd-field" data-rig={n}>
-									<span>Hasil gulungan {n}</span>
+							rows.map((n) => (
+								<label class="rnd-field" data-fixed={n}>
+									<span>Hasil daftar {n}</span>
 									<select name={`p${n}`}>
 										<option value="">Acak</option>
 									</select>
@@ -110,13 +110,13 @@ const reels = [1, 2, 3, 4];
 				</details>
 
 				<div class="actions rnd-wide">
-					<button type="submit" class="btn btn-primary">Buka mesin</button>
+					<button type="submit" class="btn btn-primary">Buka layar</button>
 					<button type="button" class="btn" id="rnd-copy">Salin link</button>
 					<span id="rnd-status" class="rnd-status" role="status"></span>
 				</div>
 				<p class="rnd-hint rnd-wide">
 					Tulis <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Link menyimpan semua
-					isian, jadi simpan atau bagikan. Di mesin: spasi atau ketuk untuk memutar, F untuk layar penuh, Esc untuk kembali.
+					isian, jadi simpan atau bagikan. Di layar: spasi atau ketuk untuk mengacak, F untuk layar penuh, Esc untuk kembali.
 				</p>
 			</form>
 		</div>
@@ -124,31 +124,31 @@ const reels = [1, 2, 3, 4];
 
 	<div id="rnd-stage" class="rnd-stage rnd-bg-kuning" hidden lang="id" data-state="idle" tabindex="-1">
 		<p class="rnd-title" id="rnd-title"></p>
-		<div class="rnd-reels" id="rnd-reels" aria-live="polite"></div>
+		<div class="rnd-rows" id="rnd-rows" aria-live="polite"></div>
 		<div class="rnd-bottom">
-			<p class="rnd-cue" id="rnd-cue">Tekan spasi atau ketuk untuk memutar</p>
+			<p class="rnd-cue" id="rnd-cue">Tekan spasi atau ketuk untuk mengacak</p>
 			<div class="rnd-actions" id="rnd-actions" hidden>
-				<button type="button" data-act="spin">Putar lagi</button>
-				<a id="rnd-card" href="/challenge/" hidden>Buat kartu tantangan</a>
+				<button type="button" data-act="shuffle">Acak lagi</button>
+				<a id="rnd-card" href="https://gareth.my.id/challenge/" hidden>Buat kartu tantangan</a>
 				<button type="button" data-act="back">Kembali</button>
 			</div>
 		</div>
 	</div>
-</Base>
+</Page>
 
 <script>
 	type Values = Record<string, string>;
-	type Reel = { items: string[]; label: string; size: string; rig: number };
-	type Config = { reels: Reel[]; mode: string; laju: string; sound: boolean };
+	type Row = { items: string[]; label: string; size: string; fixed: number };
+	type Config = { rows: Row[]; mode: string; laju: string; sound: boolean };
 
-	const reelNumbers = [1, 2, 3, 4];
+	const rowNumbers = [1, 2, 3, 4];
 	const fields = [
 		"judul",
 		"warna",
 		"suara",
 		"mode",
 		"laju",
-		...reelNumbers.flatMap((n) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`]),
+		...rowNumbers.flatMap((n) => [`g${n}`, `l${n}`, `u${n}`, `p${n}`]),
 	];
 	const defaults: Values = { warna: "kuning", mode: "urut", laju: "normal", u1: "s", u2: "s", u3: "s", u4: "s" };
 	const durations: Record<string, number> = { cepat: 900, normal: 1600, lambat: 2600 };
@@ -176,7 +176,7 @@ const reels = [1, 2, 3, 4];
 	const form = document.getElementById("rnd-form") as HTMLFormElement;
 	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
 	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
-	const reelsEl = document.getElementById("rnd-reels") as HTMLDivElement;
+	const rowsEl = document.getElementById("rnd-rows") as HTMLDivElement;
 	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
@@ -184,8 +184,8 @@ const reels = [1, 2, 3, 4];
 	const copyButton = document.getElementById("rnd-copy") as HTMLButtonElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-	let config: Config = { reels: [], mode: "urut", laju: "normal", sound: false };
-	let spinId = 0;
+	let config: Config = { rows: [], mode: "urut", laju: "normal", sound: false };
+	let shuffleId = 0;
 	let audio: AudioContext | null = null;
 	let keepStageOnExit = false;
 	let wakeLock: WakeLockSentinel | null = null;
@@ -196,7 +196,7 @@ const reels = [1, 2, 3, 4];
 			.map((line) => line.trim())
 			.filter(Boolean);
 
-	const isRig = (name: string) => /^p\d$/.test(name);
+	const isFixed = (name: string) => /^p\d$/.test(name);
 
 	const randomInt = (n: number) => {
 		const limit = Math.floor(0x100000000 / n) * n;
@@ -218,13 +218,13 @@ const reels = [1, 2, 3, 4];
 		return Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
 	};
 
-	const setRig = (n: number, value: string) => {
+	const setFixed = (n: number, value: string) => {
 		const select = control(`p${n}`) as HTMLSelectElement;
 		select.value = [...select.options].some((o) => o.value === value) ? value : "";
 	};
 
-	const rebuildRigs = () => {
-		for (const n of reelNumbers) {
+	const rebuildFixed = () => {
+		for (const n of rowNumbers) {
 			const select = control(`p${n}`) as HTMLSelectElement;
 			const keep = select.selectedIndex > 0 ? select.options[select.selectedIndex].text : "";
 			const items = parseItems(control(`g${n}`).value);
@@ -232,7 +232,7 @@ const reels = [1, 2, 3, 4];
 			items.forEach((item, i) => select.add(new Option(item.length > 48 ? `${item.slice(0, 47)}…` : item, String(i + 1))));
 			const match = [...select.options].findIndex((o, i) => i > 0 && o.text === keep);
 			select.selectedIndex = Math.max(match, 0);
-			(form.querySelector(`[data-rig="${n}"]`) as HTMLElement).hidden = items.length === 0;
+			(form.querySelector(`[data-fixed="${n}"]`) as HTMLElement).hidden = items.length === 0;
 		}
 	};
 
@@ -242,8 +242,8 @@ const reels = [1, 2, 3, 4];
 			if (radio) radio.checked = true;
 		} else if (name === "suara") {
 			(control(name) as HTMLInputElement).checked = value === "1";
-		} else if (isRig(name)) {
-			setRig(Number(name.slice(1)), value);
+		} else if (isFixed(name)) {
+			setFixed(Number(name.slice(1)), value);
 		} else {
 			const el = control(name);
 			if (el instanceof HTMLSelectElement) {
@@ -255,32 +255,32 @@ const reels = [1, 2, 3, 4];
 	};
 
 	const fillForm = (params: URLSearchParams) => {
-		const rigs = fields.filter(isRig);
+		const fixedNames = fields.filter(isFixed);
 		for (const name of fields) {
 			const value = params.get(name);
-			if (value !== null && !rigs.includes(name)) setControl(name, value);
+			if (value !== null && !fixedNames.includes(name)) setControl(name, value);
 		}
-		rebuildRigs();
-		for (const name of rigs) setControl(name, params.get(name) ?? "");
-		(document.getElementById("rnd-advanced") as HTMLDetailsElement).open = rigs.some((name) => readForm()[name]);
+		rebuildFixed();
+		for (const name of fixedNames) setControl(name, params.get(name) ?? "");
+		(document.getElementById("rnd-advanced") as HTMLDetailsElement).open = fixedNames.some((name) => readForm()[name]);
 	};
 
 	const applyPreset = (name: string) => {
 		const preset = presets[name];
 		setControl("judul", preset.judul ?? "");
-		for (const n of reelNumbers) {
+		for (const n of rowNumbers) {
 			setControl(`g${n}`, preset[`g${n}`] ?? "");
 			setControl(`l${n}`, preset[`l${n}`] ?? "");
 			setControl(`u${n}`, preset[`u${n}`] ?? "s");
-			setRig(n, "");
+			setFixed(n, "");
 		}
-		rebuildRigs();
+		rebuildFixed();
 	};
 
 	const linkFor = (values: Values, open = false, withRig = true) => {
 		const params = new URLSearchParams();
 		for (const name of fields) {
-			if (!withRig && isRig(name)) continue;
+			if (!withRig && isFixed(name)) continue;
 			if (values[name] && values[name] !== defaults[name]) params.set(name, values[name]);
 		}
 		if (open) params.set("tampil", "1");
@@ -290,9 +290,9 @@ const reels = [1, 2, 3, 4];
 	};
 
 	const readConfig = (v: Values): Config => ({
-		reels: reelNumbers
-			.map((n) => ({ items: parseItems(v[`g${n}`]), label: v[`l${n}`], size: v[`u${n}`] || "s", rig: Number(v[`p${n}`]) || 0 }))
-			.filter((reel) => reel.items.length > 0),
+		rows: rowNumbers
+			.map((n) => ({ items: parseItems(v[`g${n}`]), label: v[`l${n}`], size: v[`u${n}`] || "s", fixed: Number(v[`p${n}`]) || 0 }))
+			.filter((row) => row.items.length > 0),
 		mode: v.mode || "urut",
 		laju: v.laju || "normal",
 		sound: v.suara === "1",
@@ -322,21 +322,21 @@ const reels = [1, 2, 3, 4];
 		beep(1320, 340, "triangle", 0.1);
 	};
 
-	const reelElements = () => [...reelsEl.children] as HTMLElement[];
+	const rowElements = () => [...rowsEl.children] as HTMLElement[];
 	const valueOf = (el: HTMLElement) => el.querySelector(".rnd-value") as HTMLElement;
 
 	const buildStage = (v: Values) => {
 		titleEl.textContent = v.judul;
 		titleEl.hidden = !v.judul;
 		stage.className = `rnd-stage rnd-bg-${v.warna || "kuning"}`;
-		reelsEl.replaceChildren(
-			...config.reels.map((reel) => {
+		rowsEl.replaceChildren(
+			...config.rows.map((row) => {
 				const el = document.createElement("div");
-				el.className = `rnd-reel rnd-size-${reel.size === "b" ? "b" : "s"}`;
-				if (reel.label) {
+				el.className = `rnd-row rnd-size-${row.size === "b" ? "b" : "s"}`;
+				if (row.label) {
 					const label = document.createElement("p");
 					label.className = "rnd-label";
-					label.textContent = reel.label;
+					label.textContent = row.label;
 					el.append(label);
 				}
 				const value = document.createElement("p");
@@ -345,14 +345,14 @@ const reels = [1, 2, 3, 4];
 				return el;
 			}),
 		);
-		resetReels();
+		resetRows();
 		stage.dataset.state = "idle";
 		cue.hidden = false;
 		actions.hidden = true;
 	};
 
-	const resetReels = () => {
-		for (const el of reelElements()) {
+	const resetRows = () => {
+		for (const el of rowElements()) {
 			el.classList.remove("rnd-landed", "rnd-rolling");
 			el.classList.toggle("rnd-wait", config.mode === "urut");
 			valueOf(el).textContent = "?";
@@ -360,26 +360,26 @@ const reels = [1, 2, 3, 4];
 		}
 	};
 
-	const decoy = (reel: Reel, last: string) => {
+	const decoy = (row: Row, last: string) => {
 		let next = last;
-		for (let i = 0; i < 6 && next === last; i++) next = expand(reel.items[randomInt(reel.items.length)]);
+		for (let i = 0; i < 6 && next === last; i++) next = expand(row.items[randomInt(row.items.length)]);
 		return next;
 	};
 
-	const roll = async (el: HTMLElement, reel: Reel, final: string, duration: number, id: number) => {
+	const roll = async (el: HTMLElement, row: Row, final: string, duration: number, id: number) => {
 		const value = valueOf(el);
 		const start = performance.now();
 		let last = value.textContent ?? "";
 		el.classList.remove("rnd-wait", "rnd-landed");
 		el.classList.add("rnd-rolling");
 		for (let t = 0; t < 1; t = (performance.now() - start) / duration) {
-			if (id !== spinId) return;
-			last = decoy(reel, last);
+			if (id !== shuffleId) return;
+			last = decoy(row, last);
 			value.textContent = last;
 			tick();
 			await sleep(40 + 300 * t ** 2.2);
 		}
-		if (id !== spinId) return;
+		if (id !== shuffleId) return;
 		value.textContent = final;
 		el.dataset.value = final;
 		el.classList.remove("rnd-rolling");
@@ -388,15 +388,15 @@ const reels = [1, 2, 3, 4];
 		ding();
 	};
 
-	const pickFinal = (reel: Reel) => {
-		const index = reel.rig > 0 && reel.rig <= reel.items.length ? reel.rig - 1 : randomInt(reel.items.length);
-		return expand(reel.items[index]);
+	const pickFinal = (row: Row) => {
+		const index = row.fixed > 0 && row.fixed <= row.items.length ? row.fixed - 1 : randomInt(row.items.length);
+		return expand(row.items[index]);
 	};
 
 	const challengeLink = (values: string[], warna: string) => {
 		const card: Values = {};
 		values.forEach((value, i) => {
-			const label = config.reels[i].label;
+			const label = config.rows[i].label;
 			const number = Number(value.match(/\d+/)?.[0] ?? 0);
 			if (/halaman/i.test(value)) {
 				if (number >= 1 && number <= 99999) card.halaman ??= String(number);
@@ -411,29 +411,29 @@ const reels = [1, 2, 3, 4];
 		const params = new URLSearchParams(card);
 		if (warna && warna !== "kuning") params.set("warna", warna);
 		params.set("tampil", "1");
-		return `/challenge/?${params}`;
+		return `https://gareth.my.id/challenge/?${params}`;
 	};
 
-	const spin = async () => {
-		if (stage.hidden || stage.dataset.state === "spinning") return;
-		const id = ++spinId;
+	const shuffle = async () => {
+		if (stage.hidden || stage.dataset.state === "shuffling") return;
+		const id = ++shuffleId;
 		const duration = durations[config.laju] ?? durations.normal;
-		const elements = reelElements();
-		const finals = config.reels.map(pickFinal);
-		stage.dataset.state = "spinning";
+		const elements = rowElements();
+		const finals = config.rows.map(pickFinal);
+		stage.dataset.state = "shuffling";
 		cue.hidden = true;
 		actions.hidden = true;
-		resetReels();
+		resetRows();
 		if (config.mode === "bareng") {
-			await Promise.all(elements.map((el, i) => roll(el, config.reels[i], finals[i], duration * (1 + 0.6 * i), id)));
+			await Promise.all(elements.map((el, i) => roll(el, config.rows[i], finals[i], duration * (1 + 0.6 * i), id)));
 		} else {
 			for (const [i, el] of elements.entries()) {
-				await roll(el, config.reels[i], finals[i], duration, id);
-				if (id !== spinId) return;
+				await roll(el, config.rows[i], finals[i], duration, id);
+				if (id !== shuffleId) return;
 				if (i < elements.length - 1) await sleep(duration * 0.2);
 			}
 		}
-		if (id !== spinId) return;
+		if (id !== shuffleId) return;
 		const link = challengeLink(finals, readForm().warna);
 		cardLink.hidden = !link;
 		if (link) cardLink.href = link;
@@ -456,7 +456,7 @@ const reels = [1, 2, 3, 4];
 	};
 
 	const setBackgroundInert = (inert: boolean) => {
-		document.querySelectorAll<HTMLElement>(".skip-link, .site-header, .site-footer, main > :not(#rnd-stage)").forEach((el) => {
+		document.querySelectorAll<HTMLElement>("main > :not(#rnd-stage)").forEach((el) => {
 			el.inert = inert;
 		});
 	};
@@ -464,8 +464,8 @@ const reels = [1, 2, 3, 4];
 	const open = async (fullscreen: boolean) => {
 		const values = readForm();
 		config = readConfig(values);
-		if (!config.reels.length) {
-			status.textContent = "Isi minimal satu gulungan.";
+		if (!config.rows.length) {
+			status.textContent = "Isi minimal satu daftar.";
 			control("g1").focus();
 			return;
 		}
@@ -485,7 +485,7 @@ const reels = [1, 2, 3, 4];
 
 	const hide = () => {
 		if (stage.hidden) return;
-		spinId++;
+		shuffleId++;
 		stage.hidden = true;
 		setBackgroundInert(false);
 		document.documentElement.classList.remove("rnd-open");
@@ -502,7 +502,7 @@ const reels = [1, 2, 3, 4];
 	});
 
 	form.addEventListener("input", (event) => {
-		if (event.target instanceof HTMLTextAreaElement) rebuildRigs();
+		if (event.target instanceof HTMLTextAreaElement) rebuildFixed();
 	});
 
 	document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) =>
@@ -518,7 +518,7 @@ const reels = [1, 2, 3, 4];
 		history.replaceState(null, "", linkFor(values));
 		try {
 			await navigator.clipboard.writeText(url);
-			status.textContent = fields.some((name) => isRig(name) && values[name]) ? "Link disalin, tanpa hasil tetap." : "Link disalin.";
+			status.textContent = fields.some((name) => isFixed(name) && values[name]) ? "Link disalin, tanpa hasil tetap." : "Link disalin.";
 		} catch {
 			status.textContent = url;
 		}
@@ -528,7 +528,7 @@ const reels = [1, 2, 3, 4];
 		const target = event.target as HTMLElement;
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
 		if (act === "back") hide();
-		else if (act === "spin" || !target.closest(".rnd-actions")) spin();
+		else if (act === "shuffle" || !target.closest(".rnd-actions")) shuffle();
 	});
 
 	document.addEventListener("keydown", (event) => {
@@ -537,7 +537,7 @@ const reels = [1, 2, 3, 4];
 		if (event.key === "Escape") hide();
 		else if ((event.key === " " || event.key === "Enter") && !onControl) {
 			event.preventDefault();
-			spin();
+			shuffle();
 		} else if (event.key === "f" || event.key === "F") toggleFullscreen();
 	});
 
@@ -581,7 +581,7 @@ const reels = [1, 2, 3, 4];
 		grid-column: 1 / -1;
 	}
 
-	.rnd-reel-field {
+	.rnd-row-field {
 		display: grid;
 		gap: 0.75rem;
 		margin: 0;
@@ -590,12 +590,12 @@ const reels = [1, 2, 3, 4];
 		border-radius: var(--radius);
 	}
 
-	.rnd-reel-field legend {
+	.rnd-row-field legend {
 		padding: 0 0.35rem;
 		font-weight: 700;
 	}
 
-	.rnd-reel-field legend small,
+	.rnd-row-field legend small,
 	.rnd-field small {
 		font-size: 0.8em;
 		font-weight: 400;
@@ -775,7 +775,7 @@ const reels = [1, 2, 3, 4];
 		visibility: hidden;
 	}
 
-	.rnd-reels {
+	.rnd-rows {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
@@ -785,25 +785,25 @@ const reels = [1, 2, 3, 4];
 		width: 100%;
 	}
 
-	.rnd-reels :global(.rnd-reel) {
+	.rnd-rows :global(.rnd-row) {
 		width: 100%;
 	}
 
-	.rnd-reels :global(p) {
+	.rnd-rows :global(p) {
 		margin: 0;
 	}
 
-	.rnd-reels :global(.rnd-wait) {
+	.rnd-rows :global(.rnd-wait) {
 		visibility: hidden;
 	}
 
-	.rnd-reels :global(.rnd-label) {
+	.rnd-rows :global(.rnd-label) {
 		font-size: min(3.6vw, 4vh);
 		font-weight: 700;
 		opacity: 0.8;
 	}
 
-	.rnd-reels :global(.rnd-value) {
+	.rnd-rows :global(.rnd-value) {
 		font-weight: 800;
 		line-height: 1.05;
 		overflow-wrap: anywhere;
@@ -811,21 +811,21 @@ const reels = [1, 2, 3, 4];
 		font-variant-numeric: tabular-nums;
 	}
 
-	.rnd-reels :global(.rnd-size-s .rnd-value) {
+	.rnd-rows :global(.rnd-size-s .rnd-value) {
 		font-size: min(6.5vw, 8vh);
 	}
 
-	.rnd-reels :global(.rnd-size-b .rnd-value) {
+	.rnd-rows :global(.rnd-size-b .rnd-value) {
 		font-size: min(10vw, 13vh);
 		font-weight: 900;
 		letter-spacing: -0.01em;
 	}
 
-	.rnd-reels :global(.rnd-rolling .rnd-value) {
+	.rnd-rows :global(.rnd-rolling .rnd-value) {
 		opacity: 0.6;
 	}
 
-	.rnd-reels :global(.rnd-landed .rnd-value) {
+	.rnd-rows :global(.rnd-landed .rnd-value) {
 		animation: rnd-pop 380ms cubic-bezier(0.2, 1.6, 0.4, 1);
 	}
 
@@ -883,7 +883,7 @@ const reels = [1, 2, 3, 4];
 	}
 
 	@media (orientation: portrait) {
-		.rnd-reels {
+		.rnd-rows {
 			gap: 2.5vh;
 		}
 
@@ -891,15 +891,15 @@ const reels = [1, 2, 3, 4];
 			font-size: min(5vw, 3vh);
 		}
 
-		.rnd-reels :global(.rnd-label) {
+		.rnd-rows :global(.rnd-label) {
 			font-size: min(5vw, 3vh);
 		}
 
-		.rnd-reels :global(.rnd-size-s .rnd-value) {
+		.rnd-rows :global(.rnd-size-s .rnd-value) {
 			font-size: min(9vw, 5.5vh);
 		}
 
-		.rnd-reels :global(.rnd-size-b .rnd-value) {
+		.rnd-rows :global(.rnd-size-b .rnd-value) {
 			font-size: min(13vw, 8vh);
 		}
 
@@ -915,7 +915,7 @@ const reels = [1, 2, 3, 4];
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.rnd-reels :global(.rnd-landed .rnd-value) {
+		.rnd-rows :global(.rnd-landed .rnd-value) {
 			animation: none;
 		}
 	}

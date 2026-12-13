@@ -122,6 +122,13 @@ The canonical hostname is set by `site` in `astro.config.mjs`. It feeds the gene
 
 After a deploy that adds or changes pages, run `npm run indexnow`. It sends every URL in the live sitemap to Bing and the other IndexNow engines; the key file is `public/<key>.txt`, and the key is in `scripts/indexnow.mjs`. Google does not take IndexNow: request indexing in Search Console.
 
+`acak/` is a second, standalone site: the challenge randomizer at acak.gareth.my.id, its own Astro root with its own `_headers`, sharing `src/styles/global.css`. It deploys to the separate Pages project `acak`, so a change to it never touches theonegareth.com:
+
+```sh
+npm run dev:acak      # local dev server
+npm run deploy:acak   # build acak/dist and upload it
+```
+
 <p align="right"><a href="#readme-top">back to top</a></p>
 
 ## Contributing
