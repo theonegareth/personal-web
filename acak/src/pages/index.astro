@@ -47,6 +47,12 @@ const colours = [
 						))
 					}
 				</fieldset>
+				<fieldset class="rnd-field rnd-styles">
+					<legend>Gaya layar</legend>
+					<label class="rnd-seg"><input type="radio" name="gaya" value="gulir" checked /><span>Gulir</span></label>
+					<label class="rnd-seg"><input type="radio" name="gaya" value="kedip" /><span>Kedip (klasik)</span></label>
+					<span class="rnd-hint">Gulir: pilihan bergulir, melambat, lalu berhenti dengan konfeti. Kedip: tampilan awal.</span>
+				</fieldset>
 				<label class="rnd-check">
 					<input type="checkbox" name="suara" value="1" />
 					<span>Bunyi saat mengacak</span>
@@ -113,7 +119,7 @@ const colours = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; warna: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -134,7 +140,7 @@ const colours = [
 	const warnas = ["kuning", "hitam", "putih"];
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "warna", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -179,7 +185,7 @@ const colours = [
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
 
-	let state: State = { judul: "", warna: "kuning", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -236,6 +242,7 @@ const colours = [
 		state.suara = data.get("suara") === "1";
 		state.mode = String(data.get("mode") ?? "urut");
 		state.laju = String(data.get("laju") ?? "normal");
+		state.gaya = String(data.get("gaya") ?? "gulir");
 	};
 
 	const writeTop = () => {
@@ -245,6 +252,8 @@ const colours = [
 		(control("suara") as HTMLInputElement).checked = state.suara;
 		control("mode").value = state.mode;
 		control("laju").value = state.laju;
+		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
+		if (style) style.checked = true;
 	};
 
 	const options = (choices: Record<string, string>, current: string) =>
@@ -523,6 +532,7 @@ const colours = [
 		if (state.suara) params.set("suara", "1");
 		if (state.mode !== "urut") params.set("mode", state.mode);
 		if (state.laju !== "normal") params.set("laju", state.laju);
+		if (state.gaya !== "gulir") params.set("gaya", state.gaya);
 		if (state.titlePos) params.set("tj", `${state.titlePos.x},${state.titlePos.y}`);
 		state.lists.forEach((list, i) => {
 			const n = i + 1;
@@ -550,6 +560,7 @@ const colours = [
 		state.suara = params.get("suara") === "1";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
 		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
+		state.gaya = pick(params.get("gaya"), ["gulir", "kedip"], "gulir");
 		state.titlePos = parsePos(params.get("tj"));
 		const count = Math.max(1, ...[...params.keys()].map((key) => Number(key.match(listParam)?.[2] ?? 0)));
 		let cut = false;
@@ -626,7 +637,7 @@ const colours = [
 		titleEl.textContent = state.judul;
 		titleEl.hidden = !state.judul;
 		place(titleEl, state.titlePos);
-		stage.className = `rnd-stage rnd-bg-${state.warna}`;
+		stage.className = `rnd-stage rnd-bg-${state.warna} rnd-style-${state.gaya}`;
 		rowsEl.replaceChildren(
 			...shown.map(({ list }) => {
 				const el = h("div", { class: `rnd-row rnd-size-${list.size}`, "data-pos": String(state.lists.indexOf(list)) });
@@ -644,7 +655,9 @@ const colours = [
 
 	const resetRows = () => {
 		for (const el of rowElements()) {
-			el.classList.remove("rnd-landed", "rnd-rolling");
+			el.classList.remove("rnd-landed", "rnd-rolling", "rnd-settled");
+			valueOf(el).style.transform = "";
+			valueOf(el).style.textShadow = "";
 			el.classList.toggle("rnd-wait", state.mode === "urut");
 			valueOf(el).textContent = "?";
 			delete el.dataset.value;
@@ -677,6 +690,115 @@ const colours = [
 		void el.offsetWidth;
 		el.classList.add("rnd-landed");
 		ding();
+	};
+
+	const lineEm = 1.15;
+	const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+	// effects run on requestAnimationFrame rather than CSS animations, so they look the same in every browser
+	const frames = (duration: number, step: (t: number) => void) =>
+		new Promise<void>((resolve) => {
+			const start = performance.now();
+			const frame = (now: number) => {
+				const t = Math.min((now - start) / duration, 1);
+				step(t);
+				if (t < 1) requestAnimationFrame(frame);
+				else resolve();
+			};
+			requestAnimationFrame(frame);
+		});
+
+	const thunk = (value: HTMLElement) =>
+		frames(520, (t) => {
+			const scale = t < 0.45 ? 1.22 - 0.26 * easeOut(t / 0.45) : 0.96 + 0.04 * easeOut((t - 0.45) / 0.55);
+			value.style.transform = t < 1 ? `scale(${scale.toFixed(3)})` : "";
+			value.style.textShadow = t < 1 ? `0 0 ${(0.4 * (1 - t)).toFixed(3)}em currentColor` : "";
+		});
+	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+	// gulir: a strip of options scrolls past one line, eases out, overshoots a little and settles on the result
+	const rollStrip = async (el: HTMLElement, row: Shown, final: string, duration: number, id: number) => {
+		const value = valueOf(el);
+		const count = Math.max(14, Math.round(duration / 42));
+		const texts: string[] = [];
+		for (let i = 0; i < count; i++) texts.push(decoy(row, texts[i - 1] ?? value.textContent ?? ""));
+		texts.push(final, decoy(row, final));
+		const strip = h("span", { class: "rnd-strip" }, ...texts.map((text) => h("span", {}, text)));
+		value.replaceChildren(h("span", { class: "rnd-window" }, strip));
+		el.classList.remove("rnd-wait", "rnd-landed");
+		el.classList.add("rnd-rolling");
+		const travel = duration * 0.86;
+		const settle = 260;
+		const overshoot = 0.32;
+		const start = performance.now();
+		let last = 0;
+		let lastTime = start;
+		let passed = 0;
+		await new Promise<void>((resolve) => {
+			const frame = (now: number) => {
+				if (id !== shuffleId) return resolve();
+				const elapsed = now - start;
+				let pos = count;
+				if (elapsed < travel) pos = (count + overshoot) * (1 - (1 - elapsed / travel) ** 3);
+				else if (elapsed < travel + settle) {
+					const u = (elapsed - travel) / settle;
+					pos = count + overshoot * (1 - u * u * (3 - 2 * u));
+				}
+				const speed = Math.abs(pos - last) / Math.max(now - lastTime, 1);
+				strip.style.transform = `translateY(${-pos * lineEm}em)`;
+				strip.style.filter = speed > 0.004 ? `blur(${Math.min(speed * 90, 3.5).toFixed(2)}px)` : "";
+				if (Math.round(pos) !== passed) {
+					passed = Math.round(pos);
+					tick();
+				}
+				last = pos;
+				lastTime = now;
+				if (elapsed >= travel + settle) return resolve();
+				requestAnimationFrame(frame);
+			};
+			requestAnimationFrame(frame);
+		});
+		if (id !== shuffleId) return;
+		value.textContent = final;
+		el.dataset.value = final;
+		el.classList.remove("rnd-rolling");
+		el.classList.add("rnd-settled");
+		ding();
+		thunk(value);
+	};
+
+	const confetti = () => {
+		if (reducedMotion.matches) return;
+		const colours = [getComputedStyle(stage).color, "#ffffff", "#e0242f", "#1f5fd6", "#15803d", "#ff8a00"];
+		const layer = h("div", { class: "rnd-confetti", "aria-hidden": "true" });
+		const pieces = Array.from({ length: 90 }, (_, i) => {
+			const el = h("i");
+			const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+			const reach = 0.25 + Math.random() * 0.45;
+			el.style.background = colours[i % colours.length];
+			el.style.width = `${0.4 + Math.random() * 0.5}rem`;
+			el.style.height = `${0.7 + Math.random() * 0.6}rem`;
+			layer.append(el);
+			return {
+				el,
+				dx: Math.cos(angle) * reach * innerWidth * 0.6,
+				dy: Math.sin(angle) * reach * innerHeight,
+				turn: (Math.random() - 0.5) * 1080,
+				life: 0.62 + Math.random() * 0.38,
+			};
+		});
+		stage.append(layer);
+		frames(2400, (t) => {
+			for (const piece of pieces) {
+				const u = Math.min(t / piece.life, 1);
+				const burst = easeOut(Math.min(u / 0.55, 1));
+				const fall = Math.max(0, (u - 0.55) / 0.45);
+				const x = piece.dx * (burst + 0.25 * fall);
+				const y = piece.dy * burst + innerHeight * 0.55 * fall * fall;
+				piece.el.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), ${y.toFixed(1)}px) rotate(${(piece.turn * u).toFixed(0)}deg)`;
+				piece.el.style.opacity = String(1 - fall);
+			}
+		}).then(() => layer.remove());
 	};
 
 	const pickFinal = ({ list, pool }: Shown) => {
@@ -713,12 +835,14 @@ const colours = [
 		cue.hidden = true;
 		actions.hidden = true;
 		resetRows();
+		const gulir = state.gaya === "gulir" && !reducedMotion.matches;
+		const roller = gulir ? rollStrip : roll;
 		if (state.mode === "bareng") {
-			await Promise.all(elements.map((el, i) => roll(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
+			await Promise.all(elements.map((el, i) => roller(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
 		} else {
 			for (const [i, el] of elements.entries()) {
 				const duration = durationOf(shown[i].list);
-				await roll(el, shown[i], finals[i], duration, id);
+				await roller(el, shown[i], finals[i], duration, id);
 				if (id !== shuffleId) return;
 				if (i < elements.length - 1) await sleep(duration * 0.2);
 			}
@@ -729,7 +853,20 @@ const colours = [
 		if (link) cardLink.href = link;
 		stage.dataset.state = "done";
 		actions.hidden = false;
+		if (gulir) confetti();
 	};
+
+	// gulir: hide the cursor, the cue and the buttons while the pointer rests, so the recorded frame stays clean
+	let idleTimer = 0;
+	const wake = () => {
+		delete stage.dataset.idle;
+		clearTimeout(idleTimer);
+		idleTimer = window.setTimeout(() => {
+			if (!stage.hidden) stage.dataset.idle = "";
+		}, 2200);
+	};
+	stage.addEventListener("pointermove", wake);
+	stage.addEventListener("pointerdown", wake);
 
 	const setLayoutMode = (on: boolean) => {
 		if (on) {
@@ -832,6 +969,7 @@ const colours = [
 		stage.focus({ preventScroll: true });
 		history.replaceState(null, "", linkFor(true));
 		if (layout) setLayoutMode(true);
+		wake();
 		if (fullscreen && stage.requestFullscreen && !document.fullscreenElement) {
 			await stage.requestFullscreen().catch(() => undefined);
 			if (stage.hidden && document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -843,6 +981,8 @@ const colours = [
 		if (stage.hidden) return;
 		shuffleId++;
 		setLayoutMode(false);
+		clearTimeout(idleTimer);
+		delete stage.dataset.idle;
 		stage.hidden = true;
 		setBackgroundInert(false);
 		document.documentElement.classList.remove("rnd-open");
@@ -1245,6 +1385,41 @@ const colours = [
 		box-shadow: 0 0 0 2px var(--accent);
 	}
 
+	.rnd-styles {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0;
+		border: 0;
+	}
+
+	.rnd-styles legend {
+		margin-bottom: 0.35rem;
+		padding: 0;
+	}
+
+	.rnd-styles .rnd-hint {
+		flex-basis: 100%;
+	}
+
+	.rnd-seg {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 1rem;
+		border: 2px solid var(--border);
+		border-radius: 999px;
+		color: var(--fg);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.rnd-seg:has(input:checked) {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
 	.rnd-check {
 		display: inline-flex;
 		align-items: center;
@@ -1529,6 +1704,88 @@ const colours = [
 			padding: 0.45rem 0.85rem;
 			font-size: 0.85rem;
 		}
+	}
+
+	/* gulir: the newer, more polished screen; kedip keeps the original look untouched */
+	.rnd-style-gulir {
+		background:
+			radial-gradient(120% 95% at 50% 42%, color-mix(in oklab, var(--rnd-bg), white 14%) 0%, var(--rnd-bg) 55%, color-mix(in oklab, var(--rnd-bg), black 16%) 100%);
+	}
+
+	.rnd-style-gulir .rnd-title {
+		background: color-mix(in oklab, var(--rnd-bg), white 22%);
+		box-shadow: 0 0.18em 0 currentColor;
+	}
+
+	.rnd-style-gulir .rnd-rows :global(.rnd-value) {
+		line-height: 1.15;
+		letter-spacing: -0.015em;
+	}
+
+	.rnd-rows :global(.rnd-window) {
+		display: block;
+		height: 1.15em;
+		overflow: hidden;
+		mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+	}
+
+	.rnd-rows :global(.rnd-strip) {
+		display: block;
+		will-change: transform, filter;
+	}
+
+	.rnd-rows :global(.rnd-strip > span) {
+		display: block;
+		height: 1.15em;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.rnd-style-gulir .rnd-rows :global(.rnd-rolling .rnd-value) {
+		opacity: 1;
+	}
+
+	.rnd-style-gulir .rnd-cue {
+		padding: 0.45em 1.1em;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--rnd-fg), transparent 88%);
+		transition: opacity 0.4s;
+	}
+
+	.rnd-style-gulir .rnd-actions {
+		transition: opacity 0.4s;
+	}
+
+	.rnd-style-gulir[data-idle] {
+		cursor: none;
+	}
+
+	.rnd-style-gulir[data-idle] .rnd-cue {
+		opacity: 0;
+	}
+
+	@media (hover: hover) {
+		.rnd-style-gulir[data-idle] #rnd-actions {
+			opacity: 0;
+			pointer-events: none;
+		}
+	}
+
+	.rnd-stage :global(.rnd-confetti) {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.rnd-stage :global(.rnd-confetti i) {
+		position: absolute;
+		top: 58%;
+		left: 50%;
+		border-radius: 2px;
+		transform: translate(-50%, 0);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
