@@ -384,7 +384,12 @@ const colours = [
 	const applyBulk = (list: List, text: string) => {
 		const keep = fixedItem(list);
 		const pool = [...list.items];
-		list.items = splitLines(text)
+		const lines = splitLines(text);
+		status.textContent =
+			lines.length > maxItems || lines.some((line) => line.length > maxText)
+				? `Sebagian isian dipotong: maksimal ${maxItems} pilihan per daftar, ${maxText} huruf per pilihan.`
+				: "";
+		list.items = lines
 			.slice(0, maxItems)
 			.map((line) => {
 				const text = line.slice(0, maxText);
