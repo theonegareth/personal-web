@@ -6,105 +6,162 @@ const colours = [
 	{ value: "hitam", label: "Hitam" },
 	{ value: "putih", label: "Putih" },
 ];
+
+const themes = [
+	{ value: "catatan", label: "Catatan", note: "bawaan", soon: false },
+	{ value: "kuning", label: "Kuning", note: "", soon: false },
+	{ value: "kuis", label: "Kuis", note: "", soon: false },
+	{ value: "pelajarin", label: "pelajarin", note: "segera", soon: true },
+];
 ---
 
 <Page title="Acak Tantangan" description="Pengacak tantangan yang kamu isi sendiri, siap direkam kamera.">
-	<section class="hero" lang="id">
-		<div class="wrap rnd-form-wrap">
-			<p class="eyebrow">Tantangan acak</p>
-			<h1>Acak tantanganmu, siap direkam</h1>
-			<p class="lede">
-				Isi tiap daftar dengan pilihan. Buka layar, mulai rekam, lalu tekan spasi atau ketuk.
-			</p>
-
-			<div class="rnd-presets" role="group" aria-label="Contoh isian">
-				<span>Mulai dari:</span>
-				<button type="button" class="btn" data-preset="belajar">Tantangan belajar</button>
-				<button type="button" class="btn" data-preset="nama">Siapa yang jawab?</button>
-				<button type="button" class="btn" data-preset="kosong">Kosongkan</button>
+	<div class="rnd-app" lang="id">
+		<header class="rnd-bar">
+			<span class="rnd-mark"><span>acak</span></span>
+			<div class="rnd-bar-tools">
+				<details class="rnd-menu rnd-presets">
+					<summary>Contoh <span aria-hidden="true">▾</span></summary>
+					<div class="rnd-menu-panel" role="group" aria-label="Mulai dari contoh">
+						<button type="button" data-preset="belajar">Tantangan belajar</button>
+						<button type="button" data-preset="nama">Siapa yang jawab?</button>
+						<button type="button" data-preset="kosong">Kosongkan</button>
+					</div>
+				</details>
+				<button type="button" class="rnd-btn rnd-copy-top" data-copy>Salin link</button>
 			</div>
+		</header>
 
-			<form id="rnd-form" class="rnd-form" autocomplete="off">
-				<label class="rnd-field">
-					<span>Judul <small>(opsional)</small></span>
-					<input name="judul" maxlength="60" placeholder="Challenge Belajar Matkul Random" />
-				</label>
-				<label class="rnd-field">
-					<span>Kode afiliasi <small>(opsional)</small></span>
-					<input name="kode" maxlength="24" placeholder="KODE10" autocapitalize="characters" spellcheck="false" />
-					<span class="rnd-hint">Tampil di bawah layar selama rekam, dan ikut ke kartu tantangan.</span>
+		<form id="rnd-form" class="rnd-form" autocomplete="off">
+			<div class="rnd-main">
+				<label class="rnd-titlefield">
+					<span class="rnd-caps">Judul layar</span>
+					<textarea name="judul" maxlength="60" rows="1" placeholder="Tulis judul, misalnya Challenge Belajar"></textarea>
 				</label>
 
 				<div class="rnd-lists" id="rnd-lists"></div>
 				<div class="rnd-add-row">
-					<button type="button" class="btn" id="rnd-add">+ Tambah daftar</button>
-					<span class="rnd-hint" id="rnd-add-hint" hidden>Maksimal 6 daftar.</span>
+					<button type="button" class="rnd-btn rnd-dashed" id="rnd-add">+ Tambah daftar <span class="rnd-soft">(maks. 6)</span></button>
+					<span class="rnd-hint" id="rnd-add-hint" hidden>Sudah 6 daftar.</span>
 				</div>
 
-				<fieldset class="rnd-field rnd-colours">
-					<legend>Warna latar</legend>
-					{
-						colours.map((c, i) => (
-							<label class={`rnd-swatch rnd-bg-${c.value}`}>
-								<input type="radio" name="warna" value={c.value} checked={i === 0} />
-								<span>{c.label}</span>
-							</label>
-						))
-					}
-				</fieldset>
-				<fieldset class="rnd-field rnd-styles">
-					<legend>Gaya layar</legend>
-					<label class="rnd-seg"><input type="radio" name="gaya" value="gulir" checked /><span>Gulir</span></label>
-					<label class="rnd-seg"><input type="radio" name="gaya" value="kedip" /><span>Kedip (klasik)</span></label>
-					<span class="rnd-hint">Gulir: pilihan bergulir, melambat, lalu berhenti dengan konfeti. Kedip: tampilan awal.</span>
-				</fieldset>
-				<label class="rnd-check">
-					<input type="checkbox" name="suara" value="1" />
-					<span>Bunyi saat mengacak</span>
-				</label>
-
-				<details class="rnd-advanced">
-					<summary>Lanjutan</summary>
-					<div class="rnd-advanced-grid">
-						<label class="rnd-field">
-							<span>Cara berhenti</span>
-							<select name="mode">
-								<option value="urut">Muncul satu per satu</option>
-								<option value="bareng">Semua teracak, berhenti bergantian</option>
-							</select>
-						</label>
-						<label class="rnd-field">
-							<span>Kecepatan umum</span>
-							<select name="laju">
-								<option value="cepat">Cepat</option>
-								<option value="normal" selected>Normal</option>
-								<option value="lambat">Lambat</option>
-							</select>
+				<details class="rnd-section rnd-tampilan" id="rnd-tampilan" open>
+					<summary>
+						<span class="rnd-aa" aria-hidden="true">Aa</span>
+						<span class="rnd-sum">
+							<span class="rnd-sum-title">Tampilan</span>
+							<span class="rnd-sum-sub" id="rnd-tampilan-sub"></span>
+						</span>
+					</summary>
+					<div class="rnd-themes" role="radiogroup" aria-label="Tema layar">
+						{
+							themes.map((t) => (
+								<label class={`rnd-theme rnd-theme-${t.value}`}>
+									<input type="radio" name="tema" value={t.value} checked={t.value === "catatan"} disabled={t.soon} />
+									<span class="rnd-theme-face" aria-hidden="true">
+										<b>Biokimia</b>
+										<i>697 halaman</i>
+									</span>
+									<span class="rnd-theme-name">
+										{t.label}
+										{t.note && <span class="rnd-soft"> · {t.note}</span>}
+									</span>
+								</label>
+							))
+						}
+					</div>
+					<fieldset class="rnd-swatches" id="rnd-swatches" hidden>
+						<legend class="rnd-caps">Warna kuning</legend>
+						{
+							colours.map((c, i) => (
+								<label class={`rnd-swatch rnd-swatch-${c.value}`}>
+									<input type="radio" name="warna" value={c.value} checked={i === 0} />
+									<span>{c.label}</span>
+								</label>
+							))
+						}
+					</fieldset>
+					<div class="rnd-grid">
+						<fieldset class="rnd-seg-field">
+							<legend class="rnd-caps">Tata letak</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="tata" value="kiri" checked /><span>Kiri</span></label>
+								<label><input type="radio" name="tata" value="tengah" /><span>Tengah</span></label>
+							</div>
+						</fieldset>
+						<fieldset class="rnd-seg-field">
+							<legend class="rnd-caps">Gerak</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="gaya" value="gulir" checked /><span>Gulir</span></label>
+								<label><input type="radio" name="gaya" value="kedip" /><span>Kedip</span></label>
+							</div>
+						</fieldset>
+						<fieldset class="rnd-seg-field">
+							<legend class="rnd-caps">Berhenti</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="mode" value="urut" checked /><span>Satu-satu</span></label>
+								<label><input type="radio" name="mode" value="bareng" /><span>Bersamaan</span></label>
+							</div>
+						</fieldset>
+						<fieldset class="rnd-seg-field">
+							<legend class="rnd-caps">Kecepatan</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="laju" value="cepat" /><span>Cepat</span></label>
+								<label><input type="radio" name="laju" value="normal" checked /><span>Normal</span></label>
+								<label><input type="radio" name="laju" value="lambat" /><span>Lambat</span></label>
+							</div>
+						</fieldset>
+						<label class="rnd-toggle-row">
+							<span>Bunyi saat mengacak</span>
+							<input type="checkbox" name="suara" value="1" class="rnd-switch" />
 						</label>
 					</div>
 				</details>
 
-				<div class="actions">
-					<button type="submit" class="btn btn-primary">Buka layar</button>
-					<button type="button" class="btn" id="rnd-layout">Atur posisi</button>
-					<button type="button" class="btn" id="rnd-copy">Salin link</button>
-					<span id="rnd-status" class="rnd-status" role="status"></span>
-				</div>
-				<p class="rnd-hint">
-					Tulis <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Hilangkan centang
-					untuk melewati pilihan tanpa menghapusnya, dan tekan "Tetap" untuk hasil yang sudah ditentukan saat rekam ulang. Geser
-					<span class="rnd-grip" aria-hidden="true"></span> untuk mengubah urutan. Link menyimpan semua isian. Di layar: spasi atau ketuk untuk mengacak, P untuk atur posisi, F
-					untuk layar penuh, Esc untuk kembali.
+				<section class="rnd-section rnd-kode-section" aria-labelledby="rnd-kode-title">
+					<div class="rnd-kode-text">
+						<h2 id="rnd-kode-title">Kode afiliasi</h2>
+						<p class="rnd-hint">Muncul di layar selama rekam dan ikut ke kartu tantangan.</p>
+						<input name="kode" maxlength="24" placeholder="KODE10" autocapitalize="characters" spellcheck="false" aria-labelledby="rnd-kode-title" />
+					</div>
+					<p class="rnd-kode-sample" id="rnd-kode-sample" hidden aria-hidden="true"><span>pakai kode</span> <strong></strong></p>
+				</section>
+
+				<p class="rnd-hint rnd-footnote">
+					Ketik <code>{"{100-900}"}</code> untuk angka acak, misalnya <code>{"{100-900}"} halaman</code>. Ketuk pilihan untuk mematikannya, tahan
+					(atau klik kanan) untuk hasil tetap, ubah atau hapus, dan geser untuk mengubah urutan. Link menyimpan semua isian.
 				</p>
-			</form>
+			</div>
+
+			<aside class="rnd-side" aria-label="Pratinjau dan buka layar">
+				<p class="rnd-caps rnd-side-label">Pratinjau layar</p>
+				<div class="rnd-preview" id="rnd-preview" aria-hidden="true"></div>
+				<div class="rnd-side-actions">
+					<button type="button" class="rnd-btn rnd-copy-bottom" id="rnd-copy" data-copy>Salin link</button>
+					<button type="submit" class="rnd-btn rnd-go">Buka layar <span aria-hidden="true">▶</span></button>
+				</div>
+				<div class="rnd-side-row">
+					<button type="button" class="rnd-link" id="rnd-layout">Atur posisi teks</button>
+					<span class="rnd-keys"><kbd>Spasi</kbd> acak · <kbd>F</kbd> layar penuh · <kbd>Esc</kbd> kembali</span>
+				</div>
+				<p id="rnd-status" class="rnd-status" role="status"></p>
+			</aside>
+		</form>
+		<div class="rnd-chipmenu" id="rnd-chipmenu" role="menu" hidden>
+			<button type="button" role="menuitem" data-chip="fix">Jadikan hasil tetap</button>
+			<button type="button" role="menuitem" data-chip="edit">Ubah teks</button>
+			<button type="button" role="menuitem" data-chip="del">Hapus</button>
 		</div>
-	</section>
+	</div>
 
 	<div id="rnd-stage" class="rnd-stage rnd-bg-kuning" hidden lang="id" data-state="idle" tabindex="-1">
-		<p class="rnd-title" id="rnd-title" data-pos="title"></p>
+		<div class="rnd-head">
+			<p class="rnd-title" id="rnd-title" data-pos="title"></p>
+			<span class="rnd-progress" id="rnd-progress"></span>
+		</div>
 		<div class="rnd-rows" id="rnd-rows" aria-live="polite"></div>
 		<div class="rnd-bottom">
-			<p class="rnd-cue" id="rnd-cue">Tekan spasi atau ketuk untuk mengacak</p>
+			<p class="rnd-cue" id="rnd-cue">Ketuk atau tekan spasi untuk mengacak</p>
 			<div class="rnd-actions" id="rnd-actions" hidden>
 				<button type="button" data-act="shuffle">Acak lagi</button>
 				<a id="rnd-card" href="https://gareth.my.id/challenge/" hidden>Buat kartu tantangan</a>
@@ -116,7 +173,7 @@ const colours = [
 				<button type="button" data-act="layout-reset">Reset posisi</button>
 				<button type="button" data-act="layout-done">Selesai</button>
 			</div>
-			<p class="rnd-kode" id="rnd-kode" hidden>Pakai kode <strong></strong></p>
+			<p class="rnd-kode" id="rnd-kode" hidden><span>Pakai kode</span> <strong></strong></p>
 		</div>
 	</div>
 </Page>
@@ -125,7 +182,7 @@ const colours = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; tata: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -144,9 +201,11 @@ const colours = [
 	};
 	const speeds: Record<string, string> = { "": "Ikut umum", cepat: "Cepat", normal: "Normal", lambat: "Lambat" };
 	const warnas = ["kuning", "hitam", "putih"];
+	const temas = ["catatan", "kuning", "kuis"];
+	const tatas = ["kiri", "tengah"];
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "tata", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -186,6 +245,9 @@ const colours = [
 	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
 	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
 	const kodeEl = document.getElementById("rnd-kode") as HTMLParagraphElement;
+	const progressEl = document.getElementById("rnd-progress") as HTMLSpanElement;
+	const previewEl = document.getElementById("rnd-preview") as HTMLDivElement;
+	const tampilanEl = document.getElementById("rnd-tampilan") as HTMLDetailsElement;
 	const rowsEl = document.getElementById("rnd-rows") as HTMLDivElement;
 	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
@@ -193,8 +255,19 @@ const colours = [
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+	const titleField = form.elements.namedItem("judul") as HTMLTextAreaElement;
+	const growTitle = () => {
+		titleField.style.height = "auto";
+		titleField.style.height = `${titleField.scrollHeight + titleField.offsetHeight - titleField.clientHeight}px`;
+	};
+	titleField.addEventListener("input", growTitle);
+	document.fonts.ready.then(growTitle);
+	titleField.addEventListener("keydown", (event) => {
+		if (event.key === "Enter") event.preventDefault();
+	});
+	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", tata: "kiri", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -248,6 +321,8 @@ const colours = [
 		const data = new FormData(form);
 		state.judul = String(data.get("judul") ?? "").trim();
 		state.kode = cleanKode(String(data.get("kode") ?? ""));
+		state.tema = String(data.get("tema") ?? "catatan");
+		state.tata = String(data.get("tata") ?? "kiri");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
 		state.mode = String(data.get("mode") ?? "urut");
@@ -257,12 +332,15 @@ const colours = [
 
 	const writeTop = () => {
 		control("judul").value = state.judul;
+		growTitle();
 		control("kode").value = state.kode;
 		const radio = form.querySelector<HTMLInputElement>(`input[name="warna"][value="${state.warna}"]`);
 		if (radio) radio.checked = true;
 		(control("suara") as HTMLInputElement).checked = state.suara;
 		control("mode").value = state.mode;
 		control("laju").value = state.laju;
+		control("tema").value = state.tema;
+		control("tata").value = state.tata;
 		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
 		if (style) style.checked = true;
 	};
@@ -270,76 +348,105 @@ const colours = [
 	const options = (choices: Record<string, string>, current: string) =>
 		Object.entries(choices).map(([value, label]) => h("option", { value, selected: value === current && "" }, label));
 
-	const renderItem = (list: List, item: Item, li: number, ii: number) =>
-		h(
+	let editing: Item | null = null;
+
+	const renderItem = (list: List, item: Item, ii: number) => {
+		if (item === editing)
+			return h(
+				"li",
+				{ class: "rnd-chip-edit", "data-ii": String(ii) },
+				h("input", { type: "text", "data-f": "item-text", value: item.text, maxlength: String(maxText), "aria-label": `Ubah pilihan ${ii + 1}` }),
+			);
+		const fixed = list.fixed === ii;
+		return h(
 			"li",
-			{ class: `rnd-item${item.on ? "" : " rnd-off"}`, "data-ii": String(ii) },
-			h("button", { type: "button", class: "rnd-handle", "data-drag": "item", "aria-label": `Geser pilihan ${ii + 1}`, title: "Geser (atau panah atas/bawah)" }),
-			h("label", { class: "rnd-on" }, h("input", { type: "checkbox", "data-f": "item-on", checked: item.on && "", "aria-label": `Pakai pilihan ${ii + 1}` })),
-			h("input", { type: "text", "data-f": "item-text", value: item.text, maxlength: String(maxText), "aria-label": `Pilihan ${ii + 1} di daftar ${li + 1}` }),
-			h("button", { type: "button", class: "rnd-fix", "data-act": "item-fix", "aria-pressed": String(list.fixed === ii), title: "Hasil tetap untuk rekam ulang" }, "Tetap"),
-			h("button", { type: "button", class: "rnd-del", "data-act": "item-del", "aria-label": `Hapus pilihan ${ii + 1}` }, "×"),
+			{ class: "rnd-item", "data-ii": String(ii) },
+			h(
+				"button",
+				{
+					type: "button",
+					class: `rnd-chip${item.on ? "" : " rnd-off"}${fixed ? " rnd-fixed" : ""}`,
+					"data-chip-btn": "",
+					"aria-pressed": String(item.on),
+					"aria-haspopup": "menu",
+					title: "Ketuk: aktif/mati · tahan atau klik kanan: tetap, ubah, hapus · geser: urutan",
+				},
+				fixed ? h("span", { class: "rnd-pin", "aria-label": "hasil tetap" }) : "",
+				item.text || "(kosong)",
+			),
 		);
+	};
 
 	const countText = (list: List) => {
 		const active = list.items.filter((item) => item.on && item.text.trim()).length;
-		return `${active} dari ${list.items.length} pilihan aktif${list.fixed >= 0 ? " · hasil tetap" : ""}`;
+		const word = (text: string) => h("span", { class: "rnd-count-word" }, text);
+		const range = list.items.length === 1 && rangePattern.test(list.items[0].text);
+		rangePattern.lastIndex = 0;
+		if (range) return [word("angka "), "acak"];
+		return active === list.items.length ? [String(active), word(" pilihan")] : [`${active}/${list.items.length}`, word(" aktif")];
 	};
+
+	const select = (field: string, label: string, choices: Record<string, string>, current: string) =>
+		h("label", { class: "rnd-field" }, h("span", {}, label), h("select", { "data-f": field }, ...options(choices, current)));
 
 	const renderList = (list: List, li: number) => {
 		const last = state.lists.length - 1;
 		const bulk = bulkOpen.has(list);
+		const name = `Daftar ${li + 1}`;
 		return h(
 			"section",
-			{ class: `rnd-list${list.on ? "" : " rnd-off"}`, "data-li": String(li), "aria-label": `Daftar ${li + 1}` },
+			{ class: `rnd-list${list.on ? "" : " rnd-off"}`, "data-li": String(li), "aria-label": name },
 			h(
 				"div",
 				{ class: "rnd-list-head" },
-				h("button", { type: "button", class: "rnd-handle", "data-drag": "list", "aria-label": `Geser daftar ${li + 1}`, title: "Geser (atau panah atas/bawah)" }),
-				h("h2", { class: "rnd-list-title" }, `Daftar ${li + 1}`),
-				h("label", { class: "rnd-switch" }, h("input", { type: "checkbox", "data-f": "list-on", checked: list.on && "" }), h("span", {}, "Tampil")),
+				h("button", { type: "button", class: "rnd-handle", "data-drag": "list", "aria-label": `Geser ${name}`, title: "Geser (atau panah atas/bawah)" }, String(li + 1).padStart(2, "0")),
+				h("h3", { class: "rnd-list-title" }, name, list.label ? h("span", { class: "rnd-soft" }, ` · ${list.label}`) : ""),
+				h("span", { class: "rnd-count" }, ...countText(list)),
+				h("input", { type: "checkbox", class: "rnd-switch", "data-f": "list-on", checked: list.on && "", "aria-label": `Tampilkan ${name}`, title: "Tampil di layar" }),
 				h(
-					"span",
-					{ class: "rnd-list-tools" },
-					h("button", { type: "button", class: "rnd-mini", "data-act": "list-up", disabled: li === 0 && "", "aria-label": `Naikkan daftar ${li + 1}` }, "↑"),
-					h("button", { type: "button", class: "rnd-mini", "data-act": "list-down", disabled: li === last && "", "aria-label": `Turunkan daftar ${li + 1}` }, "↓"),
-					h("button", { type: "button", class: "rnd-mini", "data-act": "list-del", hidden: last === 0 && "", "aria-label": `Hapus daftar ${li + 1}` }, "Hapus"),
+					"details",
+					{ class: "rnd-menu rnd-list-menu" },
+					h("summary", { "aria-label": `Pengaturan ${name}` }, "⋯"),
+					h(
+						"div",
+						{ class: "rnd-menu-panel" },
+						h("label", { class: "rnd-field" }, h("span", {}, "Label di layar"), h("input", { "data-f": "label", maxlength: "40", value: list.label, placeholder: "misalnya Target nilai" })),
+						select("size", "Ukuran", sizes, list.size),
+						select("colour", "Warna teks", Object.fromEntries(Object.entries(textColours).map(([k, v]) => [k, v.label])), list.colour),
+						select("speed", "Kecepatan", speeds, list.speed),
+						h(
+							"div",
+							{ class: "rnd-menu-row" },
+							h("button", { type: "button", "data-act": "bulk" }, bulk ? "Selesai edit teks" : "Edit sebagai teks"),
+							h("button", { type: "button", "data-act": "list-up", disabled: li === 0 && "", "aria-label": `Naikkan ${name}` }, "↑ Naik"),
+							h("button", { type: "button", "data-act": "list-down", disabled: li === last && "", "aria-label": `Turunkan ${name}` }, "↓ Turun"),
+							h("button", { type: "button", "data-act": "list-del", class: "rnd-danger", hidden: last === 0 && "", "aria-label": `Hapus ${name}` }, "Hapus daftar"),
+						),
+					),
 				),
 			),
-			h("ul", { class: "rnd-items", hidden: bulk && "" }, ...list.items.map((item, ii) => renderItem(list, item, li, ii))),
 			h(
-				"div",
-				{ class: "rnd-new", hidden: bulk && "" },
-				h("input", { type: "text", "data-f": "new-item", maxlength: "4000", placeholder: "Tambah pilihan, lalu Enter", "aria-label": `Tambah pilihan ke daftar ${li + 1}` }),
-				h("button", { type: "button", class: "rnd-mini", "data-act": "item-add" }, "+ Tambah"),
-			),
-			h("textarea", { class: "rnd-bulk", "data-f": "bulk", rows: "8", spellcheck: "false", hidden: !bulk && "", "aria-label": `Semua pilihan daftar ${li + 1}, satu per baris` }, list.items.map((item) => item.text).join("\n")),
-			h(
-				"div",
-				{ class: "rnd-list-foot" },
-				h("span", { class: "rnd-count" }, countText(list)),
-				h("button", { type: "button", class: "rnd-mini", "data-act": "bulk" }, bulk ? "Selesai edit teks" : "Edit sebagai teks"),
-			),
-			h(
-				"div",
-				{ class: "rnd-settings" },
-				h("label", { class: "rnd-field" }, h("span", {}, "Label kecil"), h("input", { "data-f": "label", maxlength: "40", value: list.label })),
-				h("label", { class: "rnd-field" }, h("span", {}, "Ukuran"), h("select", { "data-f": "size" }, ...options(sizes, list.size))),
+				"ul",
+				{ class: "rnd-items", hidden: bulk && "", "aria-label": `Pilihan ${name}` },
+				...list.items.map((item, ii) => renderItem(list, item, ii)),
 				h(
-					"label",
-					{ class: "rnd-field" },
-					h("span", {}, "Warna teks"),
-					h("select", { "data-f": "colour" }, ...options(Object.fromEntries(Object.entries(textColours).map(([k, v]) => [k, v.label])), list.colour)),
+					"li",
+					{ class: "rnd-new" },
+					h("input", { type: "text", "data-f": "new-item", maxlength: "4000", placeholder: "+ Tambah", "aria-label": `Tambah pilihan ke ${name}, lalu Enter` }),
 				),
-				h("label", { class: "rnd-field" }, h("span", {}, "Kecepatan"), h("select", { "data-f": "speed" }, ...options(speeds, list.speed))),
 			),
+			li === 0 && !bulk ? h("p", { class: "rnd-hint rnd-chip-hint" }, "Ketuk untuk matikan. Tahan untuk hasil tetap, ubah atau hapus.") : "",
+			h("textarea", { class: "rnd-bulk", "data-f": "bulk", rows: "8", spellcheck: "false", hidden: !bulk && "", "aria-label": `Semua pilihan ${name}, satu per baris` }, list.items.map((item) => item.text).join("\n")),
+			bulk ? h("button", { type: "button", class: "rnd-link", "data-act": "bulk" }, "Selesai edit teks") : "",
 		);
 	};
 
 	const render = (focus?: string) => {
+		closeChipMenu();
 		listsEl.replaceChildren(...state.lists.map(renderList));
 		addButton.disabled = state.lists.length >= maxLists;
 		addHint.hidden = state.lists.length < maxLists;
+		renderPreview();
 		if (focus) listsEl.querySelector<HTMLElement>(focus)?.focus();
 	};
 
@@ -354,7 +461,8 @@ const colours = [
 
 	const refreshCount = (li: number) => {
 		const el = listsEl.querySelector(`[data-li="${li}"] .rnd-count`);
-		if (el) el.textContent = countText(state.lists[li]);
+		if (el) el.replaceChildren(...countText(state.lists[li]));
+		renderPreview();
 	};
 
 	const addItems = (li: number, text: string) => {
@@ -372,7 +480,7 @@ const colours = [
 		const [item] = list.items.splice(from, 1);
 		list.items.splice(to, 0, item);
 		refix(list, keep);
-		render(`[data-li="${li}"] [data-ii="${to}"] [data-drag]`);
+		render(`[data-li="${li}"] [data-ii="${to}"] [data-chip-btn]`);
 	};
 
 	const moveList = (from: number, to: number, focus = "[data-drag]") => {
@@ -399,54 +507,127 @@ const colours = [
 		refix(list, keep);
 	};
 
+	// chip menu: hasil tetap, ubah, hapus for one option
+
+	const chipMenu = document.getElementById("rnd-chipmenu") as HTMLDivElement;
+	let menuFor: { li: number; ii: number } | null = null;
+
+	function closeChipMenu() {
+		chipMenu.hidden = true;
+		menuFor = null;
+	}
+
+	const openChipMenu = (chip: HTMLElement, li: number, ii: number) => {
+		const list = state.lists[li];
+		menuFor = { li, ii };
+		(chipMenu.querySelector('[data-chip="fix"]') as HTMLButtonElement).textContent = list.fixed === ii ? "Batalkan hasil tetap" : "Jadikan hasil tetap";
+		chipMenu.hidden = false;
+		const box = chip.getBoundingClientRect();
+		const width = chipMenu.offsetWidth;
+		chipMenu.style.left = `${clamp(box.left + scrollX, 8 + scrollX, scrollX + document.documentElement.clientWidth - width - 8)}px`;
+		chipMenu.style.top = `${box.bottom + scrollY + 6}px`;
+		(chipMenu.querySelector("button") as HTMLButtonElement).focus();
+	};
+
+	chipMenu.addEventListener("click", (event) => {
+		const act = (event.target as HTMLElement).closest<HTMLElement>("[data-chip]")?.dataset.chip;
+		if (!act || !menuFor) return;
+		const { li, ii } = menuFor;
+		const list = state.lists[li];
+		if (act === "fix") {
+			list.fixed = list.fixed === ii ? -1 : ii;
+			render(`[data-li="${li}"] [data-ii="${ii}"] [data-chip-btn]`);
+		} else if (act === "edit") {
+			editing = list.items[ii];
+			render(`[data-li="${li}"] [data-ii="${ii}"] [data-f="item-text"]`);
+			listsEl.querySelector<HTMLInputElement>(`[data-li="${li}"] [data-ii="${ii}"] [data-f="item-text"]`)?.select();
+		} else if (act === "del") {
+			const keep = fixedItem(list);
+			list.items.splice(ii, 1);
+			refix(list, keep);
+			const next = Math.min(ii, list.items.length - 1);
+			render(next >= 0 ? `[data-li="${li}"] [data-ii="${next}"] [data-chip-btn]` : `[data-li="${li}"] [data-f="new-item"]`);
+		}
+	});
+
+	chipMenu.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && menuFor) {
+			const { li, ii } = menuFor;
+			closeChipMenu();
+			listsEl.querySelector<HTMLElement>(`[data-li="${li}"] [data-ii="${ii}"] [data-chip-btn]`)?.focus();
+		}
+	});
+
+	document.addEventListener("pointerdown", (event) => {
+		if (!chipMenu.hidden && !chipMenu.contains(event.target as Node)) closeChipMenu();
+	});
+
+	const finishEdit = (input: HTMLInputElement, li: number, ii: number) => {
+		if (!editing) return;
+		const list = state.lists[li];
+		const text = input.value.trim();
+		editing = null;
+		if (text && list.items[ii]) list.items[ii].text = text;
+		render(`[data-li="${li}"] [data-ii="${ii}"] [data-chip-btn]`);
+	};
+
 	listsEl.addEventListener("input", (event) => {
-		const { target, li, ii, list } = at(event.target);
+		const { target, li, list } = at(event.target);
 		if (!list) return;
 		const value = (target as HTMLInputElement).value;
 		const field = target.dataset.f;
-		if (field === "item-text") list.items[ii].text = value.trim();
-		else if (field === "label") list.label = value.trim();
-		else if (field === "bulk") applyBulk(list, value);
-		if (field === "item-text" || field === "bulk") refreshCount(li);
+		if (field === "label") {
+			list.label = value.trim();
+			const title = listsEl.querySelector(`[data-li="${li}"] .rnd-list-title`);
+			if (title) title.replaceChildren(`Daftar ${li + 1}`, ...(list.label ? [h("span", { class: "rnd-soft" }, ` · ${list.label}`)] : []));
+			renderPreview();
+		} else if (field === "bulk") {
+			applyBulk(list, value);
+			refreshCount(li);
+		}
 	});
 
 	listsEl.addEventListener("change", (event) => {
-		const { target, card, li, ii, list } = at(event.target);
+		const { target, card, list } = at(event.target);
 		if (!list) return;
 		const input = target as HTMLInputElement;
 		const field = target.dataset.f;
-		if (field === "item-on") {
-			list.items[ii].on = input.checked;
-			target.closest(".rnd-item")?.classList.toggle("rnd-off", !input.checked);
-			refreshCount(li);
-		} else if (field === "list-on") {
+		if (field === "list-on") {
 			list.on = input.checked;
 			card?.classList.toggle("rnd-off", !input.checked);
 		} else if (field === "size") list.size = input.value;
 		else if (field === "colour") list.colour = input.value;
 		else if (field === "speed") list.speed = input.value;
+		renderPreview();
+	});
+
+	listsEl.addEventListener("focusout", (event) => {
+		const { target, li, ii } = at(event.target);
+		if (target.dataset.f === "item-text") finishEdit(target as HTMLInputElement, li, ii);
 	});
 
 	listsEl.addEventListener("click", (event) => {
 		const { target, li, ii, list } = at(event.target);
+		if (!list) return;
+		const chip = target.closest<HTMLElement>("[data-chip-btn]");
+		if (chip) {
+			// a tap that ended a drag or a long press must not also toggle
+			if (chip.dataset.skip) {
+				delete chip.dataset.skip;
+				return;
+			}
+			const item = list.items[ii];
+			item.on = !item.on;
+			chip.classList.toggle("rnd-off", !item.on);
+			chip.setAttribute("aria-pressed", String(item.on));
+			refreshCount(li);
+			return;
+		}
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-		if (!list || !act) return;
+		if (!act) return;
 		status.textContent = "";
-		if (act === "item-add") {
-			const input = listsEl.querySelector<HTMLInputElement>(`[data-li="${li}"] [data-f="new-item"]`);
-			if (input?.value.trim()) addItems(li, input.value);
-			else input?.focus();
-		} else if (act === "item-del") {
-			const keep = fixedItem(list);
-			list.items.splice(ii, 1);
-			refix(list, keep);
-			const next = Math.min(ii, list.items.length - 1);
-			render(next >= 0 ? `[data-li="${li}"] [data-ii="${next}"] [data-f="item-text"]` : `[data-li="${li}"] [data-f="new-item"]`);
-		} else if (act === "item-fix") {
-			list.fixed = list.fixed === ii ? -1 : ii;
-			render(`[data-li="${li}"] [data-ii="${ii}"] [data-act="item-fix"]`);
-		} else if (act === "list-up" && li > 0) moveList(li, li - 1, '[data-act="list-up"]:not([disabled]), [data-drag]');
-		else if (act === "list-down" && li < state.lists.length - 1) moveList(li, li + 1, '[data-act="list-down"]:not([disabled]), [data-drag]');
+		if (act === "list-up" && li > 0) moveList(li, li - 1, "[data-drag]");
+		else if (act === "list-down" && li < state.lists.length - 1) moveList(li, li + 1, "[data-drag]");
 		else if (act === "list-del" && state.lists.length > 1) {
 			state.lists.splice(li, 1);
 			bulkOpen.delete(list);
@@ -454,8 +635,16 @@ const colours = [
 		} else if (act === "bulk") {
 			if (bulkOpen.has(list)) bulkOpen.delete(list);
 			else bulkOpen.add(list);
-			render(`[data-li="${li}"] ${bulkOpen.has(list) ? '[data-f="bulk"]' : '[data-act="bulk"]'}`);
+			render(`[data-li="${li}"] ${bulkOpen.has(list) ? '[data-f="bulk"]' : '[data-f="new-item"]'}`);
 		}
+	});
+
+	listsEl.addEventListener("contextmenu", (event) => {
+		const { target, li, ii, list } = at(event.target);
+		const chip = target.closest<HTMLElement>("[data-chip-btn]");
+		if (!list || !chip) return;
+		event.preventDefault();
+		openChipMenu(chip, li, ii);
 	});
 
 	listsEl.addEventListener("keydown", (event) => {
@@ -465,14 +654,32 @@ const colours = [
 		if (field === "new-item" && event.key === "Enter") {
 			event.preventDefault();
 			if ((target as HTMLInputElement).value.trim()) addItems(li, (target as HTMLInputElement).value);
-		} else if (field === "item-text" && event.key === "Enter") {
+		} else if (field === "new-item" && event.key === "Backspace" && !(target as HTMLInputElement).value && list.items.length) {
+			listsEl.querySelector<HTMLElement>(`[data-li="${li}"] [data-ii="${list.items.length - 1}"] [data-chip-btn]`)?.focus();
+		} else if (field === "item-text" && (event.key === "Enter" || event.key === "Escape")) {
 			event.preventDefault();
-			listsEl.querySelector<HTMLElement>(`[data-li="${li}"] [data-ii="${ii + 1}"] [data-f="item-text"], [data-li="${li}"] [data-f="new-item"]`)?.focus();
-		} else if (target.dataset.drag && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+			if (event.key === "Escape") (target as HTMLInputElement).value = list.items[ii].text;
+			finishEdit(target as HTMLInputElement, li, ii);
+		} else if (target.matches("[data-chip-btn]")) {
+			const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
+			if (step && event.altKey && list.items[ii + step]) {
+				event.preventDefault();
+				moveItem(li, ii, ii + step);
+			} else if (step) {
+				event.preventDefault();
+				listsEl.querySelector<HTMLElement>(`[data-li="${li}"] [data-ii="${ii + step}"] [data-chip-btn]`)?.focus();
+			} else if (event.key === "Delete" || event.key === "Backspace") {
+				event.preventDefault();
+				const keep = fixedItem(list);
+				list.items.splice(ii, 1);
+				refix(list, keep);
+				const next = Math.min(ii, list.items.length - 1);
+				render(next >= 0 ? `[data-li="${li}"] [data-ii="${next}"] [data-chip-btn]` : `[data-li="${li}"] [data-f="new-item"]`);
+			}
+		} else if (target.dataset.drag === "list" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
 			event.preventDefault();
 			const step = event.key === "ArrowUp" ? -1 : 1;
-			if (target.dataset.drag === "item" && list.items[ii + step]) moveItem(li, ii, ii + step);
-			else if (target.dataset.drag === "list" && state.lists[li + step]) moveList(li, li + step);
+			if (state.lists[li + step]) moveList(li, li + step);
 		}
 	});
 
@@ -485,57 +692,86 @@ const colours = [
 		}
 	});
 
-	const sortable = (handleSelector: string, itemSelector: string, commit: (el: HTMLElement, from: number, to: number) => void) => {
-		listsEl.addEventListener("pointerdown", (event) => {
-			const handle = (event.target as HTMLElement).closest<HTMLElement>(handleSelector);
-			const el = handle?.closest<HTMLElement>(itemSelector);
-			const box = el?.parentElement;
-			if (!handle || !el || !box || event.button > 0) return;
-			event.preventDefault();
-			const siblings = () => [...box.children].filter((child) => child.matches(itemSelector));
-			const from = siblings().indexOf(el);
-			let x = event.clientX;
-			let y = event.clientY;
-			el.classList.add("rnd-dragging");
-			const hit = () => {
-				const over = document.elementFromPoint(x, y)?.closest<HTMLElement>(itemSelector);
-				if (!over || over === el || over.parentElement !== box) return;
-				const all = siblings();
-				box.insertBefore(el, all.indexOf(over) > all.indexOf(el) ? over.nextSibling : over);
-			};
-			// keep scrolling while the pointer rests near an edge, so tall lists can be dragged on a phone
-			const edgeScroll = () => {
-				const edge = y < 70 ? -1 : y > innerHeight - 70 ? 1 : 0;
-				if (edge) {
-					scrollBy({ top: edge * 14, behavior: "instant" });
-					hit();
-				}
-				frame = requestAnimationFrame(edgeScroll);
-			};
-			let frame = requestAnimationFrame(edgeScroll);
-			const move = (e: PointerEvent) => {
-				x = e.clientX;
-				y = e.clientY;
+	// drags follow the pointer on window, because moving an element in the DOM drops pointer capture
+	const dragFrom = (el: HTMLElement, itemSelector: string, startX: number, startY: number, commit: (el: HTMLElement, from: number, to: number) => void) => {
+		const box = el.parentElement as HTMLElement;
+		const siblings = () => [...box.children].filter((child) => child.matches(itemSelector));
+		const from = siblings().indexOf(el);
+		let x = startX;
+		let y = startY;
+		el.classList.add("rnd-dragging");
+		const hit = () => {
+			const over = document.elementFromPoint(x, y)?.closest<HTMLElement>(itemSelector);
+			if (!over || over === el || over.parentElement !== box) return;
+			const all = siblings();
+			box.insertBefore(el, all.indexOf(over) > all.indexOf(el) ? over.nextSibling : over);
+		};
+		// keep scrolling while the pointer rests near an edge, so long lists can be dragged on a phone
+		const edgeScroll = () => {
+			const edge = y < 70 ? -1 : y > innerHeight - 70 ? 1 : 0;
+			if (edge) {
+				scrollBy({ top: edge * 14, behavior: "instant" });
 				hit();
-			};
-			// moving the row in the DOM drops pointer capture, so follow the pointer on window
-			const end = () => {
-				cancelAnimationFrame(frame);
-				removeEventListener("pointermove", move);
-				removeEventListener("pointerup", end);
-				removeEventListener("pointercancel", end);
-				el.classList.remove("rnd-dragging");
-				const to = siblings().indexOf(el);
-				if (to !== from) commit(el, from, to);
-			};
-			addEventListener("pointermove", move);
-			addEventListener("pointerup", end);
-			addEventListener("pointercancel", end);
-		});
+			}
+			frame = requestAnimationFrame(edgeScroll);
+		};
+		let frame = requestAnimationFrame(edgeScroll);
+		const move = (e: PointerEvent) => {
+			x = e.clientX;
+			y = e.clientY;
+			hit();
+		};
+		const end = () => {
+			cancelAnimationFrame(frame);
+			removeEventListener("pointermove", move);
+			removeEventListener("pointerup", end);
+			removeEventListener("pointercancel", end);
+			el.classList.remove("rnd-dragging");
+			const to = siblings().indexOf(el);
+			if (to !== from) commit(el, from, to);
+		};
+		addEventListener("pointermove", move);
+		addEventListener("pointerup", end);
+		addEventListener("pointercancel", end);
 	};
 
-	sortable('[data-drag="list"]', ".rnd-list", (_, from, to) => moveList(from, to));
-	sortable('[data-drag="item"]', ".rnd-item", (el, from, to) => moveItem(Number(el.closest<HTMLElement>("[data-li]")?.dataset.li), from, to));
+	listsEl.addEventListener("pointerdown", (event) => {
+		if (event.button > 0) return;
+		const target = event.target as HTMLElement;
+		const handle = target.closest<HTMLElement>('[data-drag="list"]');
+		if (handle) {
+			event.preventDefault();
+			dragFrom(handle.closest(".rnd-list") as HTMLElement, ".rnd-list", event.clientX, event.clientY, (_, from, to) => moveList(from, to));
+			return;
+		}
+		const chip = target.closest<HTMLElement>("[data-chip-btn]");
+		if (!chip) return;
+		const item = chip.closest(".rnd-item") as HTMLElement;
+		const { li, ii } = at(chip);
+		const x0 = event.clientX;
+		const y0 = event.clientY;
+		// hold for the menu, move for a drag, otherwise the click toggles the option
+		const hold = window.setTimeout(() => {
+			cleanup();
+			chip.dataset.skip = "1";
+			openChipMenu(chip, li, ii);
+		}, 520);
+		const move = (e: PointerEvent) => {
+			if (Math.hypot(e.clientX - x0, e.clientY - y0) < 8) return;
+			cleanup();
+			chip.dataset.skip = "1";
+			dragFrom(item, ".rnd-item", e.clientX, e.clientY, (el, from, to) => moveItem(Number(el.closest<HTMLElement>("[data-li]")?.dataset.li), from, to));
+		};
+		const cleanup = () => {
+			clearTimeout(hold);
+			removeEventListener("pointermove", move);
+			removeEventListener("pointerup", cleanup);
+			removeEventListener("pointercancel", cleanup);
+		};
+		addEventListener("pointermove", move);
+		addEventListener("pointerup", cleanup);
+		addEventListener("pointercancel", cleanup);
+	});
 
 	addButton.addEventListener("click", () => {
 		if (state.lists.length >= maxLists) return;
@@ -549,6 +785,8 @@ const colours = [
 		const params = new URLSearchParams();
 		if (state.judul) params.set("judul", state.judul);
 		if (state.kode) params.set("kode", state.kode);
+		if (state.tema !== "catatan") params.set("tema", state.tema);
+		if (state.tata !== "kiri") params.set("tata", state.tata);
 		if (state.warna !== "kuning") params.set("warna", state.warna);
 		if (state.suara) params.set("suara", "1");
 		if (state.mode !== "urut") params.set("mode", state.mode);
@@ -579,6 +817,9 @@ const colours = [
 		state.judul = (params.get("judul") ?? "").slice(0, 60);
 		state.kode = cleanKode(params.get("kode") ?? "");
 		state.warna = pick(params.get("warna"), warnas, "kuning");
+		// links made before themes existed carry only warna, and keep the yellow look they were made with
+		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
+		state.tata = pick(params.get("tata"), tatas, "kiri");
 		state.suara = params.get("suara") === "1";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
 		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
@@ -605,6 +846,36 @@ const colours = [
 		});
 		if (cut) status.textContent = `Sebagian isian dipotong: maksimal ${maxItems} pilihan per daftar, ${maxText} huruf per pilihan.`;
 	};
+
+	const labelOf = (name: string) =>
+		(form.querySelector(`input[name="${name}"]:checked ~ .rnd-theme-name`) ?? form.querySelector(`input[name="${name}"]:checked + span`))?.firstChild?.textContent?.trim() ?? "";
+
+	function renderPreview() {
+		const rows = state.lists
+			.map((list) => ({ list, pool: list.items.flatMap((item, j) => (item.on && item.text.trim() ? [j] : [])) }))
+			.filter(({ list, pool }) => list.on && pool.length > 0);
+		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${state.tata}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
+		previewEl.replaceChildren(
+			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, `${rows.length} dari ${rows.length}`)),
+			h(
+				"div",
+				{ class: "rnd-p-rows" },
+				...rows.map((row) => {
+					const el = h("div", { class: `rnd-p-row rnd-size-${row.list.size}` });
+					el.style.color = textColours[row.list.colour]?.value ?? "";
+					if (row.list.label) el.append(h("span", { class: "rnd-p-label" }, row.list.label));
+					el.append(h("span", { class: "rnd-p-value" }, sampleOf(row)));
+					return el;
+				}),
+			),
+			state.kode ? h("p", { class: "rnd-p-kode" }, h("span", {}, "Pakai kode"), " ", h("strong", {}, state.kode)) : "",
+		);
+		const sample = document.getElementById("rnd-kode-sample") as HTMLParagraphElement;
+		(sample.querySelector("strong") as HTMLElement).textContent = state.kode;
+		sample.hidden = !state.kode;
+		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
+		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), labelOf("tata"), labelOf("gaya")].join(" · ");
+	}
 
 	const applyPreset = (name: string) => {
 		const preset = (presets[name] ?? presets.kosong)();
@@ -661,7 +932,7 @@ const colours = [
 		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
 		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
-		stage.className = `rnd-stage rnd-bg-${state.warna} rnd-style-${state.gaya}`;
+		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${state.tata} rnd-bg-${state.warna} rnd-style-${state.gaya}`;
 		rowsEl.replaceChildren(
 			...shown.map(({ list }) => {
 				const el = h("div", { class: `rnd-row rnd-size-${list.size}`, "data-pos": String(state.lists.indexOf(list)) });
@@ -675,6 +946,12 @@ const colours = [
 		resetRows();
 		stage.dataset.state = "idle";
 		setLayoutMode(false);
+		showProgress();
+	};
+
+	const showProgress = () => {
+		const landed = rowElements().filter((el) => el.dataset.value !== undefined).length;
+		progressEl.textContent = landed || stage.dataset.state === "shuffling" ? `${landed} dari ${shown.length}` : `${shown.length} daftar`;
 	};
 
 	// measured with each row holding its longest option and with the hint and buttons shown, so nothing jumps later
@@ -731,6 +1008,7 @@ const colours = [
 		if (id !== shuffleId) return;
 		value.textContent = final;
 		el.dataset.value = final;
+		showProgress();
 		el.classList.remove("rnd-rolling");
 		void el.offsetWidth;
 		el.classList.add("rnd-landed");
@@ -757,7 +1035,8 @@ const colours = [
 		frames(520, (t) => {
 			const scale = t < 0.45 ? 1.22 - 0.26 * easeOut(t / 0.45) : 0.96 + 0.04 * easeOut((t - 0.45) / 0.55);
 			value.style.transform = t < 1 ? `scale(${scale.toFixed(3)})` : "";
-			value.style.textShadow = t < 1 ? `0 0 ${(0.4 * (1 - t)).toFixed(3)}em currentColor` : "";
+			// the glow belongs to the Kuning look; on the paper themes it reads as a smudge
+			value.style.textShadow = t < 1 && state.tema === "kuning" ? `0 0 ${(0.4 * (1 - t)).toFixed(3)}em currentColor` : "";
 		});
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -806,6 +1085,7 @@ const colours = [
 		if (id !== shuffleId) return;
 		value.textContent = final;
 		el.dataset.value = final;
+		showProgress();
 		el.classList.remove("rnd-rolling");
 		el.classList.add("rnd-settled");
 		ding();
@@ -881,6 +1161,7 @@ const colours = [
 		cue.hidden = true;
 		actions.hidden = true;
 		resetRows();
+		showProgress();
 		const gulir = state.gaya === "gulir" && !reducedMotion.matches;
 		const roller = gulir ? rollStrip : roll;
 		if (state.mode === "bareng") {
@@ -1049,6 +1330,22 @@ const colours = [
 		if (listsEl.contains(event.target as Node)) return;
 		readTop();
 		if (event.target === control("kode")) control("kode").value = state.kode;
+		renderPreview();
+	});
+
+	form.addEventListener("input", (event) => {
+		if (listsEl.contains(event.target as Node)) return;
+		readTop();
+		renderPreview();
+	});
+
+	// the Tampilan block folds into one row on a phone and always stays open on a wide screen
+	const wide = matchMedia("(min-width: 60rem)");
+	const fold = () => (tampilanEl.open = wide.matches);
+	wide.addEventListener("change", fold);
+	fold();
+	tampilanEl.querySelector("summary")?.addEventListener("click", (event) => {
+		if (wide.matches) event.preventDefault();
 	});
 
 	(document.getElementById("rnd-layout") as HTMLButtonElement).addEventListener("click", () => open(false, true));
@@ -1057,10 +1354,15 @@ const colours = [
 		button.addEventListener("click", () => {
 			applyPreset(button.dataset.preset ?? "kosong");
 			status.textContent = "";
+			button.closest("details")?.removeAttribute("open");
 		}),
 	);
 
-	(document.getElementById("rnd-copy") as HTMLButtonElement).addEventListener("click", async () => {
+	document.addEventListener("click", (event) => {
+		for (const menu of document.querySelectorAll<HTMLDetailsElement>("details.rnd-menu[open]")) if (!menu.contains(event.target as Node)) menu.open = false;
+	});
+
+	const copyLink = async () => {
 		readTop();
 		const url = linkFor(false, false).href;
 		history.replaceState(null, "", linkFor());
@@ -1070,7 +1372,9 @@ const colours = [
 		} catch {
 			status.textContent = url;
 		}
-	});
+	};
+
+	document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((button) => button.addEventListener("click", copyLink));
 
 	stage.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement;
@@ -1135,463 +1439,1234 @@ const colours = [
 </script>
 
 <style>
-	.rnd-form-wrap {
-		max-width: 60rem;
+	@font-face {
+		font-family: "Inter";
+		src: url("/fonts/inter-latin-var.woff2") format("woff2");
+		font-weight: 100 900;
+		font-display: swap;
 	}
 
-	.rnd-presets {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem;
-		margin-bottom: 1.5rem;
-		font-size: 0.9rem;
-		color: var(--fg-muted);
+	@font-face {
+		font-family: "Caveat";
+		src: url("/fonts/caveat-latin-700.woff2") format("woff2");
+		font-weight: 700;
+		font-display: swap;
 	}
 
-	.rnd-form {
-		display: grid;
-		gap: 1.25rem;
+	:global(body) {
+		background: #fff;
+		color: #111;
 	}
 
-	.rnd-lists {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-		gap: 1.25rem;
-		align-items: start;
+	.rnd-app {
+		--ink: #111;
+		--pencil: #6e6e6e;
+		--rule: #e9e9e9;
+		--chip: #f2f2f2;
+		--mark: #ffe03a;
+		min-height: 100vh;
+		background: #fff;
+		color: var(--ink);
+		font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		font-size: 1rem;
+		line-height: 1.45;
+		color-scheme: light;
 	}
 
-	.rnd-lists :global(button) {
-		background: transparent;
-		color: inherit;
+	:global(:where(.rnd-app) :where(button, input, select, textarea, summary)) {
 		font: inherit;
+		color: inherit;
+	}
+
+	.rnd-app :global(button),
+	.rnd-app summary {
 		cursor: pointer;
 	}
 
-	.rnd-lists :global(.rnd-list) {
-		display: grid;
-		gap: 0.75rem;
-		padding: 0.75rem 1rem 1rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.rnd-lists :global(.rnd-list.rnd-off) {
-		opacity: 0.55;
-	}
-
-	.rnd-lists :global(.rnd-dragging) {
-		outline: 2px dashed var(--accent);
+	.rnd-app :global(:focus-visible) {
+		outline: 2px solid var(--ink);
 		outline-offset: 2px;
-		opacity: 0.85;
+	}
+
+	.rnd-app :global([hidden]) {
+		display: none !important;
+	}
+
+	.rnd-app h2,
+	.rnd-app :global(h3) {
+		margin: 0;
+		font-family: inherit;
+		letter-spacing: -0.01em;
+	}
+
+	.rnd-caps {
+		display: block;
+		margin: 0 0 0.6rem;
+		padding: 0;
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--pencil);
+	}
+
+	.rnd-app :global(.rnd-soft) {
+		font-weight: 400;
+		color: var(--pencil);
+	}
+
+	.rnd-app :global(.rnd-hint) {
+		margin: 0;
+		font-size: 0.875rem;
+		color: var(--pencil);
+	}
+
+	.rnd-hint code {
+		padding: 0.1em 0.35em;
+		border-radius: 0.3em;
+		background: #f2f2f2;
+		font-family: var(--mono);
+		font-size: 0.85em;
+	}
+
+	/* top bar */
+
+	.rnd-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 1.1rem clamp(1.25rem, 4.4vw, 4rem);
+		border-bottom: 1px solid #efefef;
+	}
+
+	.rnd-mark span {
+		padding: 0 0.12em;
+		background: linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 92%, transparent 92%);
+		font-size: 1.6rem;
+		font-weight: 900;
+		letter-spacing: -0.04em;
+	}
+
+	.rnd-bar-tools {
+		display: flex;
+		align-items: center;
+		gap: 1.5rem;
+	}
+
+	.rnd-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 2.6rem;
+		padding: 0.5rem 1.1rem;
+		border: 1.5px solid var(--ink);
+		border-radius: 999px;
+		background: #fff;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.rnd-btn:hover {
+		background: #f6f6f6;
+	}
+
+	.rnd-dashed {
+		border-style: dashed;
+		border-width: 1.5px;
+		font-weight: 600;
+	}
+
+	.rnd-dashed:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.rnd-app :global(.rnd-link) {
+		padding: 0;
+		border: 0;
+		background: none;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	/* drop-down menus: Contoh and each list's ⋯ */
+
+	.rnd-app :global(.rnd-menu) {
+		position: relative;
+	}
+
+	.rnd-app :global(.rnd-menu summary) {
+		list-style: none;
+		user-select: none;
+	}
+
+	.rnd-app :global(.rnd-menu summary::-webkit-details-marker) {
+		display: none;
+	}
+
+	.rnd-presets summary {
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.rnd-presets summary span {
+		font-size: 0.7em;
+	}
+
+	.rnd-app :global(.rnd-menu-panel) {
+		position: absolute;
+		top: calc(100% + 0.5rem);
+		right: 0;
+		z-index: 20;
+		display: grid;
+		gap: 0.25rem;
+		min-width: 14rem;
+		padding: 0.5rem;
+		border: 1px solid #e3e3e3;
+		border-radius: 0.8rem;
+		background: #fff;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+	}
+
+	.rnd-app :global(.rnd-menu-panel > button),
+	.rnd-chipmenu button {
+		padding: 0.55rem 0.75rem;
+		border: 0;
+		border-radius: 0.5rem;
+		background: none;
+		text-align: left;
+		font-weight: 500;
+	}
+
+	.rnd-app :global(.rnd-menu-panel > button:hover),
+	.rnd-chipmenu button:hover,
+	.rnd-chipmenu button:focus-visible {
+		background: #f3f3f3;
+	}
+
+	/* layout */
+
+	.rnd-form {
+		display: grid;
+		grid-template-columns: minmax(0, 45rem) minmax(18rem, 30rem);
+		justify-content: space-between;
+		gap: 4rem;
+		max-width: 86rem;
+		margin: 0 auto;
+		padding: 4rem clamp(1.25rem, 4.4vw, 4rem) 5rem;
+	}
+
+	.rnd-main {
+		min-width: 0;
+	}
+
+	.rnd-titlefield {
+		display: block;
+		margin-bottom: 2.75rem;
+	}
+
+	.rnd-titlefield textarea {
+		display: block;
+		width: 100%;
+		overflow: hidden;
+		resize: none;
+		padding: 0.2rem 0 0.9rem;
+		border: 0;
+		border-bottom: 2px dashed #e3e3e3;
+		background: none;
+		font-size: clamp(1.9rem, 3.1vw, 2.75rem);
+		font-weight: 800;
+		letter-spacing: -0.035em;
+		line-height: 1.1;
+	}
+
+	.rnd-titlefield textarea:focus-visible {
+		outline: none;
+		border-bottom-color: var(--ink);
+	}
+
+	.rnd-titlefield textarea::placeholder {
+		color: #c9c9c9;
+	}
+
+	/* lists */
+
+	.rnd-lists {
+		border-top: 2px solid var(--ink);
+	}
+
+	.rnd-lists :global(.rnd-list) {
+		padding: 1.5rem 0;
+		border-top: 0;
+		border-bottom: 1px solid var(--rule);
+	}
+
+	.rnd-lists :global(.rnd-list.rnd-off .rnd-items),
+	.rnd-lists :global(.rnd-list.rnd-off .rnd-list-title) {
+		opacity: 0.4;
 	}
 
 	.rnd-lists :global(.rnd-list-head) {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
-	}
-
-	.rnd-lists :global(.rnd-list-title) {
-		flex: 1;
-		margin: 0;
-		white-space: nowrap;
-		font-family: var(--font);
-		font-size: 1rem;
-		font-weight: 700;
+		gap: 0.9rem;
+		margin-bottom: 1rem;
 	}
 
 	.rnd-lists :global(.rnd-handle) {
-		padding: 0.2rem 0.35rem;
+		flex: none;
+		width: 2rem;
+		padding: 0.3rem 0;
 		border: 0;
-		border-radius: 0.3rem;
-		color: var(--fg-muted);
-		font-size: 1.1rem;
-		line-height: 1;
+		background: none;
+		font-family: var(--mono);
+		font-size: 0.8rem;
+		color: var(--pencil);
+		text-align: left;
 		cursor: grab;
 		touch-action: none;
 	}
 
-	/* drawn rather than a ⠿ character, which many fonts lack */
-	.rnd-lists :global(.rnd-handle)::before,
-	.rnd-grip {
-		content: "";
-		display: inline-block;
-		width: 10px;
-		height: 15px;
-		vertical-align: middle;
-		background: radial-gradient(circle, currentColor 1.4px, transparent 1.7px) 0 0 / 5px 5px;
+	.rnd-lists :global(.rnd-list-title) {
+		flex: 1;
+		min-width: 0;
+		font-size: 1.25rem;
+		font-weight: 700;
 	}
 
-	.rnd-lists :global(.rnd-handle:active) {
-		cursor: grabbing;
-	}
-
-	.rnd-lists :global(.rnd-list-tools) {
-		display: inline-flex;
-		gap: 0.4rem;
-		margin-left: auto;
-	}
-
-	.rnd-lists :global(.rnd-on) {
-		display: grid;
-		place-items: center;
-		align-self: stretch;
-		cursor: pointer;
-	}
-
-	.rnd-lists :global(.rnd-switch) {
-		display: inline-flex;
+	.rnd-lists :global(.rnd-count) {
+		font-size: 0.875rem;
+		color: var(--pencil);
 		white-space: nowrap;
-		align-items: center;
-		gap: 0.3rem;
-		font-size: 0.85rem;
-		color: var(--fg-muted);
-		cursor: pointer;
 	}
 
-	.rnd-lists :global(.rnd-mini) {
-		padding: 0.2rem 0.6rem;
-		border: 1px solid var(--border);
+	.rnd-app :global(.rnd-switch) {
+		appearance: none;
+		position: relative;
+		flex: none;
+		width: 2.75rem;
+		height: 1.6rem;
+		margin: 0;
 		border-radius: 999px;
-		color: var(--fg-muted);
+		background: #dedede;
+		cursor: pointer;
+		transition: background 0.15s;
+	}
+
+	.rnd-app :global(.rnd-switch)::after {
+		content: "";
+		position: absolute;
+		top: 0.2rem;
+		left: 0.2rem;
+		width: 1.2rem;
+		height: 1.2rem;
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+		transition: transform 0.15s;
+	}
+
+	.rnd-app :global(.rnd-switch:checked) {
+		background: var(--ink);
+	}
+
+	.rnd-app :global(.rnd-switch:checked)::after {
+		transform: translateX(1.15rem);
+	}
+
+	.rnd-lists :global(.rnd-list-menu summary) {
+		padding: 0 0.3rem;
+		font-size: 1.3rem;
+		line-height: 1;
+		letter-spacing: 0.05em;
+		color: #555;
+	}
+
+	.rnd-lists :global(.rnd-list-menu .rnd-menu-panel) {
+		min-width: 17rem;
+		gap: 0.7rem;
+		padding: 0.9rem;
+	}
+
+	.rnd-lists :global(.rnd-field) {
+		display: grid;
+		gap: 0.3rem;
 		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--pencil);
 	}
 
-	.rnd-lists :global(.rnd-mini:hover:not(:disabled)),
-	.rnd-lists :global(.rnd-mini:focus-visible) {
-		border-color: var(--accent);
-		color: var(--accent);
+	.rnd-lists :global(.rnd-field input),
+	.rnd-lists :global(.rnd-field select) {
+		padding: 0.5rem 0.6rem;
+		border: 1px solid #ddd;
+		border-radius: 0.5rem;
+		background: #fff;
+		font-size: 0.95rem;
+		font-weight: 500;
+		color: var(--ink);
 	}
 
-	.rnd-lists :global(.rnd-mini:disabled) {
+	.rnd-lists :global(.rnd-menu-row) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		padding-top: 0.3rem;
+	}
+
+	.rnd-lists :global(.rnd-menu-row button) {
+		padding: 0.4rem 0.7rem;
+		border: 1px solid #ddd;
+		border-radius: 999px;
+		background: #fff;
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
+
+	.rnd-lists :global(.rnd-menu-row button:disabled) {
 		opacity: 0.35;
 		cursor: default;
 	}
 
-	.rnd-lists :global([hidden]) {
-		display: none;
+	.rnd-lists :global(.rnd-menu-row .rnd-danger) {
+		color: #b42318;
 	}
 
 	.rnd-lists :global(.rnd-items) {
-		display: grid;
-		gap: 0.3rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 		margin: 0;
-		padding: 0;
+		padding: 0 0 0 2.9rem;
 		list-style: none;
 	}
 
-	.rnd-lists :global(.rnd-item) {
-		display: grid;
-		grid-template-columns: auto auto 1fr auto auto;
-		align-items: center;
-		gap: 0.35rem;
-		border-radius: 0.35rem;
-		background: var(--surface);
+	.rnd-lists :global(.rnd-item),
+	.rnd-lists :global(.rnd-chip-edit),
+	.rnd-lists :global(.rnd-new) {
+		display: flex;
 	}
 
-	.rnd-lists :global(.rnd-item.rnd-off [data-f="item-text"]) {
-		color: var(--fg-muted);
+	.rnd-lists :global(.rnd-chip) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		max-width: 100%;
+		padding: 0.45rem 0.9rem;
+		border: 1.5px solid transparent;
+		border-radius: 999px;
+		background: var(--chip);
+		font-size: 0.95rem;
+		font-weight: 500;
+		line-height: 1.3;
+		text-align: left;
+		overflow-wrap: anywhere;
+		user-select: none;
+		-webkit-touch-callout: none;
+		touch-action: pan-y;
+	}
+
+	.rnd-lists :global(.rnd-chip:hover) {
+		background: #e9e9e9;
+	}
+
+	.rnd-lists :global(.rnd-chip.rnd-off) {
+		border: 1.5px dashed #d6d6d6;
+		background: transparent;
+		color: #a3a3a3;
 		text-decoration: line-through;
 	}
 
-	.rnd-lists :global(input[type="text"]),
-	.rnd-lists :global(input:not([type])),
-	.rnd-lists :global(textarea),
-	.rnd-lists :global(select) {
-		width: 100%;
-		min-width: 0;
-		padding: 0.4rem 0.6rem;
-		border: 1px solid var(--border);
-		border-radius: 0.35rem;
-		background: var(--bg);
-		color: var(--fg);
-		font: inherit;
+	.rnd-lists :global(.rnd-chip.rnd-fixed) {
+		background: var(--mark);
+		font-weight: 700;
+	}
+
+	/* drawn rather than an emoji, so it looks the same on every system */
+	.rnd-lists :global(.rnd-pin) {
+		width: 0.55rem;
+		height: 0.55rem;
+		border-radius: 50%;
+		background: #e0242f;
+		box-shadow: 0 0 0 2px #fff;
+	}
+
+	.rnd-lists :global(.rnd-dragging) {
+		opacity: 0.55;
+	}
+
+	.rnd-lists :global(.rnd-chip-edit input),
+	.rnd-lists :global(.rnd-new input) {
+		width: 8.5rem;
+		padding: 0.45rem 0.9rem;
+		border: 1.5px dashed #9a9a9a;
+		border-radius: 999px;
+		background: #fff;
 		font-size: 0.95rem;
+		font-weight: 500;
 	}
 
-	.rnd-lists :global(input[type="checkbox"]) {
-		width: 1.05rem;
-		height: 1.05rem;
-		accent-color: var(--accent);
+	.rnd-lists :global(.rnd-chip-edit input) {
+		width: 14rem;
+		border-style: solid;
+		border-color: var(--ink);
 	}
 
-	.rnd-lists :global(.rnd-fix) {
-		padding: 0.2rem 0.5rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		color: var(--fg-muted);
-		font-size: 0.75rem;
+	.rnd-lists :global(.rnd-new input::placeholder) {
+		color: var(--ink);
+		opacity: 1;
 	}
 
-	.rnd-lists :global(.rnd-fix[aria-pressed="true"]) {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--accent-fg);
+	.rnd-lists :global(.rnd-new input:focus) {
+		width: 14rem;
 	}
 
-	.rnd-lists :global(.rnd-del) {
-		width: 1.8rem;
-		padding: 0.1rem 0;
-		border: 0;
-		border-radius: 999px;
-		color: var(--fg-muted);
-		font-size: 1.1rem;
-		line-height: 1;
+	.rnd-lists :global(.rnd-new input:focus::placeholder) {
+		color: #bbb;
 	}
 
-	.rnd-lists :global(.rnd-del:hover),
-	.rnd-lists :global(.rnd-del:focus-visible) {
-		color: var(--accent);
-	}
-
-	@media (pointer: coarse), (max-width: 40rem) {
-		.rnd-lists :global(.rnd-list) {
-			padding: 0.6rem 0.6rem 0.8rem;
-		}
-
-		.rnd-lists :global(.rnd-item) {
-			gap: 0.2rem;
-			min-height: 2.75rem;
-		}
-
-		.rnd-lists :global(.rnd-handle) {
-			align-self: stretch;
-			min-width: 2rem;
-		}
-
-		.rnd-lists :global(.rnd-on) {
-			min-width: 2.25rem;
-		}
-
-		.rnd-lists :global(input[type="checkbox"]) {
-			width: 1.35rem;
-			height: 1.35rem;
-		}
-
-		.rnd-lists :global(input[type="text"]),
-		.rnd-lists :global(input:not([type])),
-		.rnd-lists :global(select) {
-			min-height: 2.75rem;
-		}
-
-		.rnd-lists :global(.rnd-fix) {
-			min-height: 2.25rem;
-			padding-inline: 0.55rem;
-		}
-
-		.rnd-lists :global(.rnd-del) {
-			align-self: stretch;
-			width: 2.25rem;
-			font-size: 1.4rem;
-		}
-
-		.rnd-lists :global(.rnd-mini) {
-			min-width: 2.5rem;
-			min-height: 2.5rem;
-			padding-inline: 0.75rem;
-		}
-
-		.rnd-lists :global(.rnd-switch) {
-			min-height: 2.5rem;
-			padding-inline: 0.25rem;
-		}
-	}
-
-	.rnd-lists :global(.rnd-new) {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0.4rem;
+	.rnd-lists :global(.rnd-chip-hint) {
+		margin: 0.9rem 0 0 2.9rem;
+		font-size: 0.8rem;
 	}
 
 	.rnd-lists :global(.rnd-bulk) {
+		display: block;
+		width: calc(100% - 2.9rem);
+		margin-left: 2.9rem;
+		padding: 0.75rem 0.9rem;
+		border: 1px solid #ddd;
+		border-radius: 0.6rem;
+		font-family: var(--mono);
+		font-size: 0.9rem;
+		line-height: 1.6;
 		resize: vertical;
-		line-height: 1.45;
 	}
 
-	.rnd-lists :global(.rnd-list-foot) {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
-
-	.rnd-lists :global(.rnd-count) {
-		font-size: 0.8rem;
-		color: var(--fg-muted);
-	}
-
-	.rnd-lists :global(.rnd-settings) {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-		gap: 0.5rem;
-		padding-top: 0.6rem;
-		border-top: 1px solid var(--border);
-	}
-
-	.rnd-lists :global(.rnd-settings .rnd-field) {
-		font-size: 0.8rem;
-	}
-
-	.rnd-lists :global(:focus-visible) {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
+	.rnd-lists :global(.rnd-bulk + .rnd-link) {
+		margin: 0.6rem 0 0 2.9rem;
 	}
 
 	.rnd-add-row {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 1rem;
+		padding: 1.25rem 0 3rem;
 	}
 
-	.rnd-form #rnd-add:disabled {
-		opacity: 0.45;
+	.rnd-chipmenu {
+		position: absolute;
+		z-index: 30;
+		display: grid;
+		min-width: 13rem;
+		padding: 0.4rem;
+		border: 1px solid #e3e3e3;
+		border-radius: 0.8rem;
+		background: #fff;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+	}
+
+	/* Tampilan and Kode afiliasi */
+
+	.rnd-section {
+		margin: 0;
+		padding: 1.75rem 0 2.5rem;
+		border-top: 2px solid var(--ink);
+	}
+
+	.rnd-section h2,
+	.rnd-sum-title {
+		font-size: 1.375rem;
+		font-weight: 700;
+	}
+
+	.rnd-tampilan summary {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		margin-bottom: 1.25rem;
+		list-style: none;
+		cursor: default;
+	}
+
+	.rnd-tampilan summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.rnd-aa,
+	.rnd-sum-sub {
+		display: none;
+	}
+
+	.rnd-themes {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 0.75rem;
+		margin-bottom: 2rem;
+	}
+
+	.rnd-theme {
+		display: grid;
+		gap: 0.6rem;
+		cursor: pointer;
+	}
+
+	.rnd-theme input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.rnd-theme-face {
+		display: grid;
+		align-content: center;
+		gap: 0.1rem;
+		min-height: 6rem;
+		padding: 1rem 1.1rem;
+		border: 1px solid #e6e6e6;
+		border-radius: 0.7rem;
+		font-style: normal;
+		letter-spacing: -0.03em;
+		transition: box-shadow 0.15s;
+	}
+
+	.rnd-theme-face b {
+		font-size: 1.3rem;
+		font-weight: 900;
+	}
+
+	.rnd-theme-face i {
+		font-size: 0.95rem;
+		font-style: normal;
+		font-weight: 800;
+		opacity: 0.85;
+	}
+
+	.rnd-theme-catatan .rnd-theme-face {
+		background: #fff;
+		color: #111;
+	}
+
+	.rnd-theme-kuning .rnd-theme-face {
+		border-color: #ffd21f;
+		background: #ffd21f;
+		color: #1a1408;
+		font-family: system-ui, sans-serif;
+	}
+
+	.rnd-theme-kuis .rnd-theme-face {
+		border-color: #17143f;
+		background: #17143f;
+		color: #fff;
+	}
+
+	.rnd-theme-pelajarin .rnd-theme-face {
+		border-color: #e3ecfb;
+		background: #f1f6fe;
+		color: #1a3a8f;
+	}
+
+	.rnd-theme:has(input:checked) .rnd-theme-face {
+		box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink);
+	}
+
+	.rnd-theme:has(input:focus-visible) .rnd-theme-face {
+		outline: 2px solid var(--ink);
+		outline-offset: 4px;
+	}
+
+	.rnd-theme:has(input:disabled) {
 		cursor: not-allowed;
 	}
 
-	.rnd-field small {
-		font-size: 0.8em;
-		font-weight: 400;
-		color: var(--fg-muted);
+	.rnd-theme:has(input:disabled) .rnd-theme-face {
+		opacity: 0.6;
 	}
 
-	.rnd-field {
-		display: grid;
-		gap: 0.35rem;
-		margin: 0;
+	.rnd-theme-name {
 		font-size: 0.9rem;
-		color: var(--fg-muted);
+		font-weight: 600;
 	}
 
-	.rnd-form > .rnd-field input,
-	.rnd-advanced select {
-		width: 100%;
-		padding: 0.6rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
-		color: var(--fg);
-		font: inherit;
-		font-size: 1rem;
-	}
-
-	.rnd-field :focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
-	}
-
-	.rnd-colours {
+	.rnd-swatches {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
+		gap: 0.5rem;
+		margin: -0.75rem 0 2rem;
 		padding: 0;
 		border: 0;
 	}
 
-	.rnd-colours legend {
-		margin-bottom: 0.35rem;
-		padding: 0;
+	.rnd-swatches legend {
+		float: left;
+		width: 100%;
 	}
 
 	.rnd-swatch {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.5rem 1rem;
-		border: 2px solid var(--border);
+		padding: 0.4rem 0.9rem;
+		border: 1.5px solid #ddd;
 		border-radius: 999px;
-		background: var(--rnd-bg);
-		color: var(--rnd-fg);
-		font-weight: 700;
-		cursor: pointer;
-	}
-
-	.rnd-swatch:has(input:checked) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent);
-	}
-
-	.rnd-styles {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.6rem;
-		padding: 0;
-		border: 0;
-	}
-
-	.rnd-styles legend {
-		margin-bottom: 0.35rem;
-		padding: 0;
-	}
-
-	.rnd-styles .rnd-hint {
-		flex-basis: 100%;
-	}
-
-	.rnd-seg {
-		display: inline-flex;
-		white-space: nowrap;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.5rem 1rem;
-		border: 2px solid var(--border);
-		border-radius: 999px;
-		color: var(--fg);
+		font-size: 0.9rem;
 		font-weight: 600;
 		cursor: pointer;
 	}
 
-	.rnd-seg:has(input:checked) {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent);
+	.rnd-swatch input {
+		position: absolute;
+		opacity: 0;
 	}
 
-	.rnd-check {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		cursor: pointer;
+	.rnd-swatch::before {
+		content: "";
+		width: 0.8rem;
+		height: 0.8rem;
+		margin-right: 0.45rem;
+		border: 1px solid rgb(0 0 0 / 0.2);
+		border-radius: 50%;
 	}
 
-	.rnd-advanced summary {
-		font-weight: 700;
-		cursor: pointer;
+	.rnd-swatch-kuning::before {
+		background: #ffc21a;
 	}
 
-	.rnd-advanced-grid {
+	.rnd-swatch-hitam::before {
+		background: #0b0b0b;
+	}
+
+	.rnd-swatch-putih::before {
+		background: #fff;
+	}
+
+	.rnd-swatch:has(input:checked) {
+		border-color: var(--ink);
+	}
+
+	.rnd-swatch:has(input:focus-visible) {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	.rnd-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-		gap: 1rem;
-		margin-top: 1rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1.5rem 1.25rem;
+		align-items: end;
 	}
 
-	.rnd-form button,
-	.rnd-presets button {
-		font: inherit;
-		font-weight: 500;
+	.rnd-seg-field {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.rnd-seg {
+		display: flex;
+		padding: 0.2rem;
+		border-radius: 999px;
+		background: var(--chip);
+	}
+
+	.rnd-seg label {
+		flex: 1;
 		cursor: pointer;
 	}
 
-	.rnd-form button:not(.btn-primary):not(.rnd-fix[aria-pressed="true"]):not(:hover),
-	.rnd-presets button:not(:hover) {
-		background: transparent;
+	.rnd-seg input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.rnd-seg span {
+		display: block;
+		padding: 0.5rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.9rem;
+		font-weight: 500;
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	.rnd-seg input:checked + span {
+		background: var(--ink);
+		color: #fff;
+		font-weight: 700;
+	}
+
+	.rnd-seg input:focus-visible + span {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+
+	.rnd-toggle-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		min-height: 2.6rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.rnd-kode-section {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 2rem;
+	}
+
+	.rnd-kode-text {
+		display: grid;
+		gap: 0.6rem;
+	}
+
+	.rnd-kode-text input {
+		width: min(16rem, 100%);
+		margin-top: 0.75rem;
+		padding: 0.3rem 0 0.6rem;
+		border: 0;
+		border-bottom: 2px solid var(--ink);
+		background: none;
+		font-size: 1.25rem;
+		font-weight: 800;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+	}
+
+	.rnd-kode-text input:focus-visible {
+		outline: none;
+		border-bottom-width: 3px;
+	}
+
+	.rnd-kode-text input::placeholder {
+		color: #c9c9c9;
+	}
+
+	.rnd-kode-sample {
+		margin: 0;
+		font-size: 1.5rem;
+		font-weight: 900;
+		white-space: nowrap;
+	}
+
+	.rnd-kode-sample,
+	.rnd-p-kode {
+		letter-spacing: 0.01em;
+	}
+
+	.rnd-footnote {
+		padding-top: 1rem;
+		font-size: 0.8rem;
+		line-height: 1.6;
+	}
+
+	/* side: preview and the main action */
+
+	.rnd-side {
+		position: sticky;
+		top: 2rem;
+		align-self: start;
+	}
+
+	.rnd-preview {
+		--rnd-bg: #fff;
+		--rnd-fg: #111;
+		display: flex;
+		flex-direction: column;
+		aspect-ratio: 16 / 10;
+		padding: 1.6rem 2rem 1rem;
+		overflow: hidden;
+		border: 1px solid #e6e6e6;
+		border-radius: 0.9rem;
+		background: var(--rnd-bg);
+		color: var(--rnd-fg);
+		font-family: Inter, system-ui, sans-serif;
+		pointer-events: none;
+		user-select: none;
+	}
+
+	.rnd-preview :global(.rnd-p-head) {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-bottom: 0.45rem;
+		border-bottom: 2px solid currentColor;
+		font-size: 0.68rem;
+		font-weight: 700;
+	}
+
+	.rnd-preview :global(.rnd-p-count) {
+		font-size: 0.5rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		opacity: 0.6;
+		white-space: nowrap;
+	}
+
+	.rnd-preview :global(.rnd-p-rows) {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		justify-content: center;
+		min-height: 0;
+	}
+
+	.rnd-preview :global(.rnd-p-row) {
+		display: grid;
+		padding: 0.15rem 0;
+		border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+	}
+
+	.rnd-preview :global(.rnd-p-row:last-child) {
+		border-bottom: 0;
+	}
+
+	.rnd-preview :global(.rnd-p-label) {
+		font-size: 0.8rem;
+		font-weight: 700;
+		opacity: 0.8;
+	}
+
+	.rnd-preview :global(.rnd-p-value) {
+		overflow: hidden;
+		font-weight: 900;
+		letter-spacing: -0.04em;
+		line-height: 1.15;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.rnd-preview :global(.rnd-size-k .rnd-p-value) {
+		font-size: 1.15rem;
+	}
+
+	.rnd-preview :global(.rnd-size-s .rnd-p-value) {
+		font-size: 1.75rem;
+	}
+
+	.rnd-preview :global(.rnd-size-b .rnd-p-value) {
+		font-size: 2.6rem;
+	}
+
+	.rnd-preview :global(.rnd-p-kode) {
+		margin: 0.3rem 0 0;
+		font-size: 0.68rem;
+		font-weight: 900;
+		text-align: right;
+	}
+
+	.rnd-preview :global(.rnd-p-kode span),
+	.rnd-kode-sample span {
+		font-family: Caveat, cursive;
+		font-weight: 700;
+		font-size: 1.15em;
+		margin-right: 0.15em;
+		text-transform: lowercase;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-head),
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-head) {
+		justify-content: center;
+		border-bottom: 0;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-count),
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-count) {
+		display: none;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-row),
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-row) {
+		justify-items: center;
+		border-bottom: 0;
+		text-align: center;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-kode),
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-kode) {
+		text-align: center;
+	}
+
+	.rnd-preview.rnd-tema-kuning {
+		font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	}
+
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-title) {
+		padding: 0.1em 0.8em;
+		border: 2px solid currentColor;
+		border-radius: 999px;
+	}
+
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-value) {
+		letter-spacing: -0.01em;
+	}
+
+	.rnd-preview.rnd-tema-kuning :global(.rnd-p-kode span) {
+		font-family: inherit;
+		font-size: 1em;
+	}
+
+	.rnd-preview.rnd-tema-kuis {
+		--rnd-bg: #17143f;
+		--rnd-fg: #fff;
+	}
+
+	.rnd-preview.rnd-tema-kuis :global(.rnd-p-label) {
+		color: #ffd21f;
+		opacity: 1;
+	}
+
+	.rnd-side-actions {
+		display: flex;
+		gap: 0.75rem;
+		margin-top: 1.25rem;
+	}
+
+	.rnd-copy-bottom {
+		display: none;
+	}
+
+	.rnd-go {
+		flex: 1;
+		min-height: 4rem;
+		border-color: var(--ink);
+		background: var(--ink);
+		color: #fff;
+		font-size: 1.25rem;
+		font-weight: 800;
+	}
+
+	.rnd-go:hover {
+		background: #2a2a2a;
+	}
+
+	.rnd-side-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-top: 1.1rem;
+	}
+
+	.rnd-keys {
+		font-family: var(--mono);
+		font-size: 0.8rem;
+		color: var(--pencil);
+	}
+
+	.rnd-keys kbd {
+		font: inherit;
 	}
 
 	.rnd-status {
+		min-height: 1.4em;
+		margin: 0.9rem 0 0;
 		font-size: 0.9rem;
-		color: var(--fg-muted);
+		color: var(--pencil);
 		overflow-wrap: anywhere;
 	}
 
-	.rnd-hint {
-		margin: 0;
-		font-size: 0.9rem;
-		color: var(--fg-muted);
+	/* phone and narrow windows: one column, preview hidden, the two actions pinned to the bottom */
+	@media (max-width: 59.99rem) {
+		.rnd-form {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+			padding: 2.25rem 1.25rem 7.5rem;
+		}
+
+		.rnd-bar {
+			padding: 1rem 1.25rem;
+		}
+
+		.rnd-copy-top,
+		.rnd-presets summary .rnd-soft {
+			display: none;
+		}
+
+		.rnd-presets summary {
+			display: inline-flex;
+			align-items: center;
+			min-height: 2.6rem;
+			padding: 0.5rem 1rem;
+			border: 1.5px solid var(--ink);
+			border-radius: 999px;
+		}
+
+		.rnd-side {
+			position: static;
+		}
+
+		.rnd-side-label,
+		.rnd-preview,
+		.rnd-keys {
+			display: none;
+		}
+
+		.rnd-side-actions {
+			position: fixed;
+			inset: auto 0 0;
+			z-index: 10;
+			margin: 0;
+			padding: 0.9rem 1.25rem calc(0.9rem + env(safe-area-inset-bottom));
+			border-top: 1px solid #ececec;
+			background: rgb(255 255 255 / 0.96);
+			backdrop-filter: blur(8px);
+		}
+
+		.rnd-copy-bottom {
+			display: inline-flex;
+			min-height: 3.5rem;
+			padding: 0 1.25rem;
+		}
+
+		.rnd-go {
+			min-height: 3.5rem;
+			font-size: 1.1rem;
+		}
+
+		.rnd-side-row {
+			margin-top: 0;
+		}
+
+		.rnd-titlefield {
+			margin-bottom: 2rem;
+		}
+
+		.rnd-lists :global(.rnd-handle) {
+			display: none;
+		}
+
+		.rnd-lists :global(.rnd-items),
+		.rnd-lists :global(.rnd-chip-hint) {
+			padding-left: 0;
+			margin-left: 0;
+		}
+
+		.rnd-lists :global(.rnd-bulk),
+		.rnd-lists :global(.rnd-bulk + .rnd-link) {
+			width: 100%;
+			margin-left: 0;
+		}
+
+		.rnd-lists :global(.rnd-list-head) {
+			gap: 0.7rem;
+		}
+
+		.rnd-lists :global(.rnd-list-title) {
+			font-size: 1.15rem;
+		}
+
+		.rnd-lists :global(.rnd-list-title .rnd-soft) {
+			white-space: nowrap;
+		}
+
+		.rnd-lists :global(.rnd-count-word) {
+			display: none;
+		}
+
+		.rnd-lists :global(.rnd-chip),
+		.rnd-lists :global(.rnd-new input) {
+			padding: 0.6rem 1rem;
+			font-size: 1rem;
+		}
+
+		.rnd-tampilan {
+			padding: 0;
+			border-top: 0;
+		}
+
+		.rnd-tampilan summary {
+			margin: 0;
+			padding: 1rem;
+			border-radius: 0.9rem;
+			background: #f6f6f6;
+			cursor: pointer;
+		}
+
+		.rnd-tampilan summary::after {
+			content: "›";
+			margin-left: auto;
+			font-size: 1.5rem;
+			line-height: 1;
+			transition: transform 0.15s;
+		}
+
+		.rnd-tampilan[open] summary::after {
+			transform: rotate(90deg);
+		}
+
+		.rnd-tampilan[open] summary {
+			margin-bottom: 1.5rem;
+		}
+
+		.rnd-tampilan[open] {
+			padding-bottom: 2rem;
+		}
+
+		.rnd-aa {
+			display: grid;
+			place-items: center;
+			flex: none;
+			width: 3.25rem;
+			height: 3.25rem;
+			border: 1px solid #e6e6e6;
+			border-radius: 0.6rem;
+			background: #fff;
+			font-weight: 900;
+			background-image: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 82%, transparent 82%);
+		}
+
+		.rnd-sum {
+			display: grid;
+		}
+
+		.rnd-sum-title {
+			font-size: 1.1rem;
+		}
+
+		.rnd-sum-sub {
+			display: block;
+			font-size: 0.9rem;
+			color: var(--pencil);
+		}
+
+		.rnd-themes {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.rnd-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.rnd-kode-section {
+			flex-wrap: wrap;
+			align-items: flex-end;
+			gap: 1rem;
+			margin-top: 2rem;
+			padding-top: 1.5rem;
+			border-top: 0;
+		}
+
+		.rnd-kode-text h2 {
+			font-size: 0.75rem;
+			font-weight: 600;
+			letter-spacing: 0.14em;
+			text-transform: uppercase;
+			color: var(--pencil);
+		}
+
+		.rnd-kode-sample {
+			font-size: 1.2rem;
+		}
 	}
 
 	.rnd-bg-kuning {
@@ -1940,6 +3015,297 @@ const colours = [
 		.rnd-style-gulir[data-idle] #rnd-actions {
 			opacity: 0;
 			pointer-events: none;
+		}
+	}
+
+	/* the head wraps the title so Catatan and Kuis can put the progress beside it; Kuning keeps one centred title */
+	.rnd-head {
+		display: flex;
+		justify-content: center;
+		width: 100%;
+	}
+
+	.rnd-progress {
+		display: none;
+	}
+
+	/* Catatan and Kuis: the new screens. Kuning is the original look above, left as it was */
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+		--rnd-bg: #fff;
+		--rnd-fg: #111;
+		--rnd-rule: #ececec;
+		--rnd-soft: #3a3a3a;
+		--rnd-wait: #e4e4e4;
+		align-items: stretch;
+		justify-content: flex-start;
+		gap: 0;
+		padding: max(4.5vh, 1.25rem) max(4.4vw, 1.25rem) max(3.6vh, 1rem);
+		background: var(--rnd-bg);
+		font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		text-align: left;
+	}
+
+	.rnd-stage.rnd-tema-kuis {
+		--rnd-bg: #17143f;
+		--rnd-fg: #fff;
+		--rnd-rule: rgb(255 255 255 / 0.12);
+		--rnd-soft: #ffd21f;
+		--rnd-wait: rgb(255 255 255 / 0.16);
+		background: radial-gradient(120% 90% at 50% 35%, #26217a 0%, #17143f 60%, #0e0c2a 100%);
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1.5rem;
+		padding-bottom: 1.4vh;
+		border-bottom: 2px solid currentColor;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		font-size: max(min(1.6vw, 2.8vh), 0.9rem);
+		font-weight: 700;
+		letter-spacing: -0.01em;
+		text-align: left;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+		display: block;
+		flex: none;
+		font-size: max(min(0.85vw, 1.4vh), 0.65rem);
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		opacity: 0.6;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows {
+		align-items: stretch;
+		gap: 0;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row) {
+		padding: calc(1.1vh * var(--rnd-fit, 1)) 0;
+		border-bottom: 1px solid var(--rnd-rule);
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row:last-child) {
+		border-bottom: 0;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row.rnd-placed) {
+		padding: 0;
+		border: 0;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-label) {
+		font-size: calc(min(2.5vw, 4vh) * var(--rnd-fit, 1));
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
+		color: var(--rnd-soft);
+		opacity: 1;
+	}
+
+	.rnd-stage.rnd-tata-kiri:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-value) {
+		transform-origin: 0 50%;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-value) {
+		font-weight: 900;
+		line-height: 1.15;
+		letter-spacing: -0.045em;
+		text-wrap: pretty;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-k .rnd-value) {
+		font-size: calc(min(3.6vw, 5.6vh) * var(--rnd-fit, 1));
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-s .rnd-value) {
+		font-size: calc(min(5.3vw, 8.5vh) * var(--rnd-fit, 1));
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-b .rnd-value) {
+		font-size: calc(min(8vw, 12.5vh) * var(--rnd-fit, 1));
+		letter-spacing: -0.05em;
+	}
+
+	/* rows still to come show a pale question mark, so the screen keeps its shape while it rolls */
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-wait) {
+		visibility: visible;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-wait .rnd-value) {
+		color: var(--rnd-wait);
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 0.75rem 2rem;
+		min-height: 0;
+		padding-top: 1.6vh;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+		grid-area: 1 / 1;
+		justify-content: flex-start;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue {
+		padding: 0;
+		background: none;
+		font-size: max(min(0.95vw, 1.6vh), 0.75rem);
+		font-weight: 500;
+		opacity: 0.55;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions button,
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions a {
+		padding: 0.45rem 1rem;
+		border-width: 1.5px;
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+		display: block;
+		grid-area: 1 / 2;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		font-size: max(min(1.9vw, 3.2vh), 1rem);
+		font-weight: 900;
+		letter-spacing: 0.01em;
+		white-space: nowrap;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode span {
+		margin-right: 0.1em;
+		font-family: Caveat, cursive;
+		font-size: 1.15em;
+		font-weight: 700;
+		letter-spacing: 0;
+		text-transform: lowercase;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode strong {
+		letter-spacing: 0.01em;
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode[hidden] {
+		display: none;
+	}
+
+	/* tengah: the centred placement, no rules, the code above the cue */
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+		text-align: center;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+		justify-content: center;
+		border-bottom: 0;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+		display: none;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+		text-align: center;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row) {
+		border-bottom: 0;
+	}
+
+	/* the code sits in a fixed first row, so the cue and the buttons can swap beneath it without moving it */
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto 2.9rem;
+		justify-items: center;
+		align-items: start;
+		gap: 0.5rem;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+		grid-area: 1 / 1;
+	}
+
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+		grid-area: 2 / 1;
+		justify-content: center;
+	}
+
+	@media (orientation: portrait) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+			padding: max(3vh, 1.25rem) 1.25rem max(2.4vh, 1rem);
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+			font-size: min(3.8vw, 2vh);
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+			font-size: min(3vw, 1.5vh);
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-label) {
+			font-size: calc(min(5.6vw, 2.8vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-k .rnd-value) {
+			font-size: calc(min(6.5vw, 3.8vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-s .rnd-value) {
+			font-size: calc(min(8.5vw, 5vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-b .rnd-value) {
+			font-size: calc(min(12vw, 7vh) * var(--rnd-fit, 1));
+		}
+
+		/* on a phone the buttons can take two lines, so their row is sized for two, in either placement */
+		.rnd-stage:is(.rnd-tata-kiri, .rnd-tata-tengah):is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto 5.4rem;
+			justify-items: center;
+			align-items: start;
+			gap: 0.6rem;
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+			grid-area: 1 / 1;
+			font-size: min(5vw, 2.6vh);
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+			grid-area: 2 / 1;
+			justify-content: center;
+			text-align: center;
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue {
+			font-size: min(3.4vw, 1.7vh);
+		}
+
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions button,
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions a {
+			padding: 0.4rem 0.8rem;
+			font-size: 0.8rem;
 		}
 	}
 
