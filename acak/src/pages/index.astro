@@ -781,13 +781,16 @@ const themes = [
 
 	// link ↔ state
 
+	// the swatch belongs to the Kuning look: written under another theme, a link would reopen as Kuning
+	const linkWarna = () => (state.tema === "kuning" && state.warna !== "kuning" ? state.warna : "");
+
 	const linkFor = (open = false, withFixed = true) => {
 		const params = new URLSearchParams();
 		if (state.judul) params.set("judul", state.judul);
 		if (state.kode) params.set("kode", state.kode);
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.tata !== "kiri") params.set("tata", state.tata);
-		if (state.warna !== "kuning") params.set("warna", state.warna);
+		if (linkWarna()) params.set("warna", linkWarna());
 		if (state.suara) params.set("suara", "1");
 		if (state.mode !== "urut") params.set("mode", state.mode);
 		if (state.laju !== "normal") params.set("laju", state.laju);
@@ -1147,7 +1150,7 @@ const themes = [
 		if (!card.materi || !(card.halaman || card.hari || card.target)) return null;
 		const params = new URLSearchParams(card);
 		if (state.kode) params.set("kode", state.kode);
-		if (state.warna !== "kuning") params.set("warna", state.warna);
+		if (linkWarna()) params.set("warna", linkWarna());
 		params.set("tampil", "1");
 		return `https://gareth.my.id/challenge/?${params}`;
 	};
