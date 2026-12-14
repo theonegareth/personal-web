@@ -29,6 +29,11 @@ const colours = [
 					<span>Judul <small>(opsional)</small></span>
 					<input name="judul" maxlength="60" placeholder="Challenge Belajar Matkul Random" />
 				</label>
+				<label class="rnd-field">
+					<span>Kode afiliasi <small>(opsional)</small></span>
+					<input name="kode" maxlength="24" placeholder="KODE10" autocapitalize="characters" spellcheck="false" />
+					<span class="rnd-hint">Tampil di bawah layar selama rekam, dan ikut ke kartu tantangan.</span>
+				</label>
 
 				<div class="rnd-lists" id="rnd-lists"></div>
 				<div class="rnd-add-row">
@@ -111,6 +116,7 @@ const colours = [
 				<button type="button" data-act="layout-reset">Reset posisi</button>
 				<button type="button" data-act="layout-done">Selesai</button>
 			</div>
+			<p class="rnd-kode" id="rnd-kode" hidden>Pakai kode <strong></strong></p>
 		</div>
 	</div>
 </Page>
@@ -119,7 +125,7 @@ const colours = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -140,7 +146,7 @@ const colours = [
 	const warnas = ["kuning", "hitam", "putih"];
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -153,6 +159,8 @@ const colours = [
 		pos: null,
 		...extra,
 	});
+
+	const cleanKode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
 
 	const presets: Record<string, () => Pick<State, "judul" | "lists">> = {
 		belajar: () => ({
@@ -177,6 +185,7 @@ const colours = [
 	const addHint = document.getElementById("rnd-add-hint") as HTMLSpanElement;
 	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
 	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
+	const kodeEl = document.getElementById("rnd-kode") as HTMLParagraphElement;
 	const rowsEl = document.getElementById("rnd-rows") as HTMLDivElement;
 	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
@@ -185,7 +194,7 @@ const colours = [
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
 
-	let state: State = { judul: "", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -238,6 +247,7 @@ const colours = [
 	const readTop = () => {
 		const data = new FormData(form);
 		state.judul = String(data.get("judul") ?? "").trim();
+		state.kode = cleanKode(String(data.get("kode") ?? ""));
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
 		state.mode = String(data.get("mode") ?? "urut");
@@ -247,6 +257,7 @@ const colours = [
 
 	const writeTop = () => {
 		control("judul").value = state.judul;
+		control("kode").value = state.kode;
 		const radio = form.querySelector<HTMLInputElement>(`input[name="warna"][value="${state.warna}"]`);
 		if (radio) radio.checked = true;
 		(control("suara") as HTMLInputElement).checked = state.suara;
@@ -532,6 +543,7 @@ const colours = [
 	const linkFor = (open = false, withFixed = true) => {
 		const params = new URLSearchParams();
 		if (state.judul) params.set("judul", state.judul);
+		if (state.kode) params.set("kode", state.kode);
 		if (state.warna !== "kuning") params.set("warna", state.warna);
 		if (state.suara) params.set("suara", "1");
 		if (state.mode !== "urut") params.set("mode", state.mode);
@@ -560,6 +572,7 @@ const colours = [
 	const fromLink = (params: URLSearchParams) => {
 		const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T) => (allowed.includes(value as T) ? (value as T) : fallback);
 		state.judul = (params.get("judul") ?? "").slice(0, 60);
+		state.kode = cleanKode(params.get("kode") ?? "");
 		state.warna = pick(params.get("warna"), warnas, "kuning");
 		state.suara = params.get("suara") === "1";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
@@ -640,6 +653,8 @@ const colours = [
 	const buildStage = () => {
 		titleEl.textContent = state.judul;
 		titleEl.hidden = !state.judul;
+		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
+		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
 		stage.className = `rnd-stage rnd-bg-${state.warna} rnd-style-${state.gaya}`;
 		rowsEl.replaceChildren(
@@ -846,6 +861,7 @@ const colours = [
 		});
 		if (!card.materi || !(card.halaman || card.hari || card.target)) return null;
 		const params = new URLSearchParams(card);
+		if (state.kode) params.set("kode", state.kode);
 		if (state.warna !== "kuning") params.set("warna", state.warna);
 		params.set("tampil", "1");
 		return `https://gareth.my.id/challenge/?${params}`;
@@ -1025,7 +1041,9 @@ const colours = [
 	});
 
 	form.addEventListener("change", (event) => {
-		if (!listsEl.contains(event.target as Node)) readTop();
+		if (listsEl.contains(event.target as Node)) return;
+		readTop();
+		if (event.target === control("kode")) control("kode").value = state.kode;
 	});
 
 	(document.getElementById("rnd-layout") as HTMLButtonElement).addEventListener("click", () => open(false, true));
@@ -1729,7 +1747,28 @@ const colours = [
 	.rnd-bottom {
 		position: relative;
 		z-index: 2;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-end;
 		min-height: 3rem;
+	}
+
+	/* last in the bottom bar, so it stays put while the cue and buttons come and go above it */
+	.rnd-kode {
+		margin-top: 0.6rem;
+		font-size: min(2.8vw, 2.8vh);
+		font-weight: 700;
+		letter-spacing: 0.02em;
+	}
+
+	.rnd-kode strong {
+		font-weight: 900;
+		letter-spacing: 0.06em;
+	}
+
+	.rnd-kode[hidden] {
+		display: none;
 	}
 
 	.rnd-cue {
@@ -1810,6 +1849,10 @@ const colours = [
 			font-size: min(4.5vw, 2.5vh);
 		}
 
+		.rnd-kode {
+			font-size: min(4.2vw, 2.4vh);
+		}
+
 		.rnd-actions button,
 		.rnd-actions a {
 			padding: 0.45rem 0.85rem;
@@ -1862,6 +1905,18 @@ const colours = [
 		border-radius: 999px;
 		background: color-mix(in oklab, var(--rnd-fg), transparent 88%);
 		transition: opacity 0.4s;
+	}
+
+	.rnd-style-gulir .rnd-kode {
+		display: inline-block;
+		padding: 0.35em 1em;
+		border: 0.12em solid currentColor;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--rnd-bg), white 22%);
+	}
+
+	.rnd-style-gulir .rnd-kode[hidden] {
+		display: none;
 	}
 
 	.rnd-style-gulir .rnd-actions {
