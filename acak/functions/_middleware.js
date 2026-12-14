@@ -48,10 +48,10 @@ async function sessionUser(request, env) {
 	if (a <= 0) return null;
 	const [name, exp, sig] = [value.slice(0, a), value.slice(a + 1, b), value.slice(b + 1)];
 	if (!exp || !sig || Date.now() > +exp) return null;
-	if (!same(sig, await sign(env.SESSION_SECRET, `${name}.${exp}`))) return null;
-	// a retired code signs its holders out at once, not when the cookie expires
+	// the signature covers the code's current hash, so retiring the name or changing its code signs its holders out at once
 	const codes = readCodes(env);
-	return codes && Object.hasOwn(codes, name) ? name : null;
+	if (!codes || !Object.hasOwn(codes, name)) return null;
+	return same(sig, await sign(env.SESSION_SECRET, `${name}.${exp}.${codes[name]}`)) ? name : null;
 }
 
 async function matchCode(code, env) {
@@ -135,7 +135,7 @@ export async function onRequest(ctx) {
 			return page(next, "Kodenya belum tepat. Cek lagi lalu coba ulang.");
 		}
 		const exp = Date.now() + DAYS * 864e5;
-		const value = `${who}.${exp}.${await sign(env.SESSION_SECRET, `${who}.${exp}`)}`;
+		const value = `${who}.${exp}.${await sign(env.SESSION_SECRET, `${who}.${exp}.${readCodes(env)[who]}`)}`;
 		return new Response(null, {
 			status: 303,
 			headers: { location: next, "set-cookie": `${COOKIE}=${encodeURIComponent(value)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` },
