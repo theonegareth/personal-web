@@ -1453,6 +1453,11 @@ const themes = [
 		font-display: swap;
 	}
 
+	/* global.css scrolls smoothly; here focus moves between chips and lists, and should land at once */
+	:global(html) {
+		scroll-behavior: auto;
+	}
+
 	:global(body) {
 		background: #fff;
 		color: #111;
@@ -1785,10 +1790,24 @@ const themes = [
 		color: #555;
 	}
 
+	/* two columns keep the panel short enough for a sideways phone, above the pinned buttons */
 	.rnd-lists :global(.rnd-list-menu .rnd-menu-panel) {
-		min-width: 17rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: min(24rem, calc(100vw - 2.5rem));
 		gap: 0.7rem;
 		padding: 0.9rem;
+	}
+
+	.rnd-lists :global(.rnd-list-menu .rnd-field:first-child),
+	.rnd-lists :global(.rnd-list-menu .rnd-menu-row) {
+		grid-column: 1 / -1;
+	}
+
+	@media (min-width: 30rem) {
+		.rnd-lists :global(.rnd-list-menu .rnd-menu-panel) {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			width: 27rem;
+		}
 	}
 
 	.rnd-lists :global(.rnd-field) {
