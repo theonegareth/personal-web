@@ -382,9 +382,16 @@ const themes = [
 		const word = (text: string) => h("span", { class: "rnd-count-word" }, text);
 		const range = list.items.length === 1 && rangePattern.test(list.items[0].text);
 		rangePattern.lastIndex = 0;
-		if (range) return [word("angka "), "acak"];
-		return active === list.items.length ? [String(active), word(" pilihan")] : [`${active}/${list.items.length}`, word(" aktif")];
+		// the chip's colour is the only other mark, and edit-as-text hides the chips
+		const fixed = list.fixed >= 0 ? [" · ", word("hasil "), "tetap"] : [];
+		if (range) return [word("angka "), "acak", ...fixed];
+		return active === list.items.length ? [String(active), word(" pilihan"), ...fixed] : [`${active}/${list.items.length}`, word(" aktif"), ...fixed];
 	};
+
+	// a no-break space, so a narrow head never splits "Daftar" from its number
+	const listName = (li: number) => `Daftar\u00a0${li + 1}`;
+	// the space sits outside the label, so a narrow head wraps the label to its own line
+	const titleParts = (li: number, list: List) => [listName(li), ...(list.label ? [" ", h("span", { class: "rnd-soft" }, `· ${list.label}`)] : [])];
 
 	const select = (field: string, label: string, choices: Record<string, string>, current: string) =>
 		h("label", { class: "rnd-field" }, h("span", {}, label), h("select", { "data-f": field }, ...options(choices, current)));
@@ -392,7 +399,7 @@ const themes = [
 	const renderList = (list: List, li: number) => {
 		const last = state.lists.length - 1;
 		const bulk = bulkOpen.has(list);
-		const name = `Daftar ${li + 1}`;
+		const name = listName(li);
 		return h(
 			"section",
 			{ class: `rnd-list${list.on ? "" : " rnd-off"}`, "data-li": String(li), "aria-label": name },
@@ -400,7 +407,7 @@ const themes = [
 				"div",
 				{ class: "rnd-list-head" },
 				h("button", { type: "button", class: "rnd-handle", "data-drag": "list", "aria-label": `Geser ${name}`, title: "Geser (atau panah atas/bawah)" }, String(li + 1).padStart(2, "0")),
-				h("h3", { class: "rnd-list-title" }, name, list.label ? h("span", { class: "rnd-soft" }, ` · ${list.label}`) : ""),
+				h("h3", { class: "rnd-list-title" }, ...titleParts(li, list)),
 				h("span", { class: "rnd-count" }, ...countText(list)),
 				h("input", { type: "checkbox", class: "rnd-switch", "data-f": "list-on", checked: list.on && "", "aria-label": `Tampilkan ${name}`, title: "Tampil di layar" }),
 				h(
@@ -579,7 +586,7 @@ const themes = [
 		if (field === "label") {
 			list.label = value.trim();
 			const title = listsEl.querySelector(`[data-li="${li}"] .rnd-list-title`);
-			if (title) title.replaceChildren(`Daftar ${li + 1}`, ...(list.label ? [h("span", { class: "rnd-soft" }, ` · ${list.label}`)] : []));
+			if (title) title.replaceChildren(...titleParts(li, list));
 			renderPreview();
 		} else if (field === "bulk") {
 			applyBulk(list, value);
