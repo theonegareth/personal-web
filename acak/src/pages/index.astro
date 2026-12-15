@@ -98,9 +98,9 @@ const themes = [
 						<fieldset class="rnd-seg-field">
 							<legend class="rnd-caps">Sebelum diacak</legend>
 							<div class="rnd-seg">
-								<label title="Tanda tanya"><input type="radio" name="tunggu" value="tanya" checked /><span>?</span></label>
+								<label title="Tanda tanya"><input type="radio" name="tunggu" value="tanya" /><span>?</span></label>
 								<label title="Titik-titik"><input type="radio" name="tunggu" value="titik" /><span>…</span></label>
-								<label><input type="radio" name="tunggu" value="kosong" /><span>Kosong</span></label>
+								<label><input type="radio" name="tunggu" value="kosong" checked /><span>Kosong</span></label>
 							</div>
 						</fieldset>
 						<fieldset class="rnd-seg-field">
@@ -127,7 +127,7 @@ const themes = [
 						</fieldset>
 						<label class="rnd-toggle-row">
 							<span>Bunyi saat mengacak</span>
-							<input type="checkbox" name="suara" value="1" class="rnd-switch" />
+							<input type="checkbox" name="suara" value="1" class="rnd-switch" checked />
 						</label>
 					</div>
 				</details>
@@ -290,7 +290,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", tata: "tengah", garis: false, tunggu: "tanya", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
