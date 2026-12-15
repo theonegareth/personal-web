@@ -196,6 +196,7 @@ const themes = [
 			<div class="rnd-actions" id="rnd-actions" hidden>
 				<button type="button" data-act="shuffle">Acak lagi</button>
 				<a id="rnd-card" href="https://gareth.my.id/challenge/" hidden>Buat kartu tantangan</a>
+				<button type="button" data-act="pass" id="rnd-pass-open" hidden>Boarding pass</button>
 				<button type="button" data-act="layout">Atur posisi</button>
 				<button type="button" data-act="back">Kembali</button>
 			</div>
@@ -206,6 +207,7 @@ const themes = [
 			</div>
 			<p class="rnd-kode" id="rnd-kode" hidden><span>Pakai kode</span> <strong></strong></p>
 		</div>
+		<div class="rnd-pass" id="rnd-pass" hidden></div>
 	</div>
 </Page>
 
@@ -340,6 +342,8 @@ const themes = [
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
 	const layoutBar = document.getElementById("rnd-layout-bar") as HTMLDivElement;
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
+	const passOpen = document.getElementById("rnd-pass-open") as HTMLButtonElement;
+	const passEl = document.getElementById("rnd-pass") as HTMLDivElement;
 	const status = document.getElementById("rnd-status") as HTMLSpanElement;
 	const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
 	const titleField = form.elements.namedItem("judul") as HTMLTextAreaElement;
@@ -1139,34 +1143,50 @@ const themes = [
 	};
 
 	// bumi: the first list spins on a globe. A place the list below knows gets a pin; the flight flies the great circle.
+	// name → latitude, longitude, airport, country
 	// prettier-ignore
-	const places: Record<string, [number, number]> = {
-		jakarta: [-6.21, 106.85], singapura: [1.35, 103.82], singapore: [1.35, 103.82], bali: [-8.65, 115.22], denpasar: [-8.65, 115.22],
-		"kuala lumpur": [3.14, 101.69], medan: [3.59, 98.67], makassar: [-5.15, 119.43], surabaya: [-7.25, 112.75], yogyakarta: [-7.8, 110.36],
-		jogja: [-7.8, 110.36], bandung: [-6.91, 107.61], semarang: [-6.97, 110.42], solo: [-7.57, 110.82], malang: [-7.98, 112.63],
-		palembang: [-2.98, 104.75], pekanbaru: [0.51, 101.45], padang: [-0.95, 100.35], batam: [1.13, 104.05], "banda aceh": [5.55, 95.32],
-		aceh: [5.55, 95.32], lampung: [-5.43, 105.26], jambi: [-1.6, 103.61], pontianak: [-0.03, 109.33], balikpapan: [-1.27, 116.83],
-		banjarmasin: [-3.32, 114.59], manado: [1.47, 124.84], lombok: [-8.58, 116.12], mataram: [-8.58, 116.12], "labuan bajo": [-8.5, 119.88],
-		kupang: [-10.18, 123.6], ambon: [-3.7, 128.18], ternate: [0.79, 127.38], sorong: [-0.88, 131.25], jayapura: [-2.53, 140.72],
-		penang: [5.41, 100.33], bangkok: [13.76, 100.5], phuket: [7.88, 98.39], manila: [14.6, 120.98], hanoi: [21.03, 105.85],
-		"ho chi minh": [10.82, 106.63], "phnom penh": [11.56, 104.92], "hong kong": [22.32, 114.17], taipei: [25.03, 121.57], shanghai: [31.23, 121.47],
-		beijing: [39.9, 116.4], guangzhou: [23.13, 113.26], seoul: [37.57, 126.98], busan: [35.18, 129.08], tokyo: [35.68, 139.69],
-		osaka: [34.69, 135.5], sydney: [-33.87, 151.21], melbourne: [-37.81, 144.96], brisbane: [-27.47, 153.03], perth: [-31.95, 115.86],
-		auckland: [-36.85, 174.76], delhi: [28.61, 77.21], "new delhi": [28.61, 77.21], mumbai: [19.08, 72.88], colombo: [6.93, 79.85],
-		male: [4.18, 73.51], dubai: [25.2, 55.27], "abu dhabi": [24.45, 54.38], doha: [25.29, 51.53], riyadh: [24.71, 46.68],
-		jeddah: [21.49, 39.19], mekkah: [21.42, 39.83], makkah: [21.42, 39.83], madinah: [24.47, 39.61], istanbul: [41.01, 28.98],
-		kairo: [30.04, 31.24], cairo: [30.04, 31.24], amsterdam: [52.37, 4.9], london: [51.51, -0.13], paris: [48.86, 2.35],
-		frankfurt: [50.11, 8.68], berlin: [52.52, 13.4], munich: [48.14, 11.58], zurich: [47.37, 8.54], wina: [48.21, 16.37],
-		vienna: [48.21, 16.37], roma: [41.9, 12.5], rome: [41.9, 12.5], milan: [45.46, 9.19], madrid: [40.42, -3.7],
-		barcelona: [41.39, 2.17], moskow: [55.76, 37.62], moscow: [55.76, 37.62], "new york": [40.71, -74.01], "los angeles": [34.05, -118.24],
-		"san francisco": [37.77, -122.42], toronto: [43.65, -79.38], vancouver: [49.28, -123.12], honolulu: [21.31, -157.86], "sao paulo": [-23.55, -46.63],
-		johannesburg: [-26.2, 28.05], nairobi: [-1.29, 36.82],
+	const places: Record<string, [number, number, string, string]> = {
+		jakarta: [-6.21, 106.85, "CGK", "Indonesia"], singapura: [1.35, 103.82, "SIN", "Singapura"], singapore: [1.35, 103.82, "SIN", "Singapura"],
+		bali: [-8.65, 115.22, "DPS", "Indonesia"], denpasar: [-8.65, 115.22, "DPS", "Indonesia"], "kuala lumpur": [3.14, 101.69, "KUL", "Malaysia"],
+		medan: [3.59, 98.67, "KNO", "Indonesia"], makassar: [-5.15, 119.43, "UPG", "Indonesia"], surabaya: [-7.25, 112.75, "SUB", "Indonesia"],
+		yogyakarta: [-7.8, 110.36, "YIA", "Indonesia"], jogja: [-7.8, 110.36, "YIA", "Indonesia"], bandung: [-6.91, 107.61, "BDO", "Indonesia"],
+		semarang: [-6.97, 110.42, "SRG", "Indonesia"], solo: [-7.57, 110.82, "SOC", "Indonesia"], malang: [-7.98, 112.63, "MLG", "Indonesia"],
+		palembang: [-2.98, 104.75, "PLM", "Indonesia"], pekanbaru: [0.51, 101.45, "PKU", "Indonesia"], padang: [-0.95, 100.35, "PDG", "Indonesia"],
+		batam: [1.13, 104.05, "BTH", "Indonesia"], "banda aceh": [5.55, 95.32, "BTJ", "Indonesia"], aceh: [5.55, 95.32, "BTJ", "Indonesia"],
+		lampung: [-5.43, 105.26, "TKG", "Indonesia"], jambi: [-1.6, 103.61, "DJB", "Indonesia"], pontianak: [-0.03, 109.33, "PNK", "Indonesia"],
+		balikpapan: [-1.27, 116.83, "BPN", "Indonesia"], banjarmasin: [-3.32, 114.59, "BDJ", "Indonesia"], manado: [1.47, 124.84, "MDC", "Indonesia"],
+		lombok: [-8.58, 116.12, "LOP", "Indonesia"], mataram: [-8.58, 116.12, "LOP", "Indonesia"], "labuan bajo": [-8.5, 119.88, "LBJ", "Indonesia"],
+		kupang: [-10.18, 123.6, "KOE", "Indonesia"], ambon: [-3.7, 128.18, "AMQ", "Indonesia"], ternate: [0.79, 127.38, "TTE", "Indonesia"],
+		sorong: [-0.88, 131.25, "SOQ", "Indonesia"], jayapura: [-2.53, 140.72, "DJJ", "Indonesia"], penang: [5.41, 100.33, "PEN", "Malaysia"],
+		bangkok: [13.76, 100.5, "BKK", "Thailand"], phuket: [7.88, 98.39, "HKT", "Thailand"], manila: [14.6, 120.98, "MNL", "Filipina"],
+		hanoi: [21.03, 105.85, "HAN", "Vietnam"], "ho chi minh": [10.82, 106.63, "SGN", "Vietnam"], "phnom penh": [11.56, 104.92, "KTI", "Kamboja"],
+		"hong kong": [22.32, 114.17, "HKG", "Hong Kong"], taipei: [25.03, 121.57, "TPE", "Taiwan"], shanghai: [31.23, 121.47, "PVG", "Tiongkok"],
+		beijing: [39.9, 116.4, "PEK", "Tiongkok"], guangzhou: [23.13, 113.26, "CAN", "Tiongkok"], seoul: [37.57, 126.98, "ICN", "Korea Selatan"],
+		busan: [35.18, 129.08, "PUS", "Korea Selatan"], tokyo: [35.68, 139.69, "HND", "Jepang"], osaka: [34.69, 135.5, "KIX", "Jepang"],
+		sydney: [-33.87, 151.21, "SYD", "Australia"], melbourne: [-37.81, 144.96, "MEL", "Australia"], brisbane: [-27.47, 153.03, "BNE", "Australia"],
+		perth: [-31.95, 115.86, "PER", "Australia"], auckland: [-36.85, 174.76, "AKL", "Selandia Baru"], delhi: [28.61, 77.21, "DEL", "India"],
+		"new delhi": [28.61, 77.21, "DEL", "India"], mumbai: [19.08, 72.88, "BOM", "India"], colombo: [6.93, 79.85, "CMB", "Sri Lanka"],
+		male: [4.18, 73.51, "MLE", "Maladewa"], dubai: [25.2, 55.27, "DXB", "Uni Emirat Arab"], "abu dhabi": [24.45, 54.38, "AUH", "Uni Emirat Arab"],
+		doha: [25.29, 51.53, "DOH", "Qatar"], riyadh: [24.71, 46.68, "RUH", "Arab Saudi"], jeddah: [21.49, 39.19, "JED", "Arab Saudi"],
+		mekkah: [21.42, 39.83, "JED", "Arab Saudi"], makkah: [21.42, 39.83, "JED", "Arab Saudi"], madinah: [24.47, 39.61, "MED", "Arab Saudi"],
+		istanbul: [41.01, 28.98, "IST", "Turki"], kairo: [30.04, 31.24, "CAI", "Mesir"], cairo: [30.04, 31.24, "CAI", "Mesir"],
+		amsterdam: [52.37, 4.9, "AMS", "Belanda"], london: [51.51, -0.13, "LHR", "Inggris"], paris: [48.86, 2.35, "CDG", "Prancis"],
+		frankfurt: [50.11, 8.68, "FRA", "Jerman"], berlin: [52.52, 13.4, "BER", "Jerman"], munich: [48.14, 11.58, "MUC", "Jerman"],
+		zurich: [47.37, 8.54, "ZRH", "Swiss"], wina: [48.21, 16.37, "VIE", "Austria"], vienna: [48.21, 16.37, "VIE", "Austria"],
+		roma: [41.9, 12.5, "FCO", "Italia"], rome: [41.9, 12.5, "FCO", "Italia"], milan: [45.46, 9.19, "MXP", "Italia"],
+		madrid: [40.42, -3.7, "MAD", "Spanyol"], barcelona: [41.39, 2.17, "BCN", "Spanyol"], lisbon: [38.72, -9.14, "LIS", "Portugal"],
+		lisboa: [38.72, -9.14, "LIS", "Portugal"], moskow: [55.76, 37.62, "SVO", "Rusia"], moscow: [55.76, 37.62, "SVO", "Rusia"],
+		"new york": [40.71, -74.01, "JFK", "Amerika Serikat"], "los angeles": [34.05, -118.24, "LAX", "Amerika Serikat"],
+		"san francisco": [37.77, -122.42, "SFO", "Amerika Serikat"], honolulu: [21.31, -157.86, "HNL", "Amerika Serikat"], toronto: [43.65, -79.38, "YYZ", "Kanada"],
+		vancouver: [49.28, -123.12, "YVR", "Kanada"], "sao paulo": [-23.55, -46.63, "GRU", "Brasil"], johannesburg: [-26.2, 28.05, "JNB", "Afrika Selatan"],
+		nairobi: [-1.29, 36.82, "NBO", "Kenya"],
 	};
 	type Spot = { lat: number; lon: number };
+	type Place = Spot & { name: string; code: string; country: string };
 	const radians = Math.PI / 180;
-	const spotOf = (name = "") => {
+	const spotOf = (name = ""): Place | undefined => {
 		const place = places[name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")];
-		return place ? { lat: place[0] * radians, lon: place[1] * radians } : undefined;
+		return place && { lat: place[0] * radians, lon: place[1] * radians, name: name.trim(), code: place[2], country: place[3] };
 	};
 	const legsOf = (text: string) => {
 		const parts = routeOf(text).route.split(/\s*(?:→|->)\s*/).filter(Boolean);
@@ -1196,17 +1216,19 @@ const themes = [
 			return Float64Array.from(dots);
 		})());
 
-	type Flight = { from: Spot; to: Spot; progress: number };
+	type Flight = { from: Place; to: Place; progress: number };
 	type Globe = { view: Spot; zoom: number; draw: (view: Spot, flight?: Flight, zoom?: number) => void; pins: { spot: Spot; el: SVGCircleElement; at: number[] }[] };
 	const globes = new WeakMap<Element, Globe>();
 
 	const buildGlobe = (texts: string[], view?: Spot, flight?: Flight, zoom = 1) => {
 		const legs = texts.map(legsOf);
-		const known = legs.flatMap(({ from, to }) => [from, to]).filter((spot): spot is Spot => !!spot);
+		const known = legs.flatMap(({ from, to }) => [from, to]).filter((spot): spot is Place => !!spot);
 		const land = svg("path", { class: "rnd-land" });
 		const limb = svg("path", { class: "rnd-land rnd-land-limb" });
 		const route = svg("path", { class: "rnd-flight" });
-		const plane = svg("circle", { class: "rnd-plane", r: "3.2" });
+		const plane = svg("path", { class: "rnd-plane", d: "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" });
+		const fromLabel = svg("text", { class: "rnd-place", "text-anchor": "middle" });
+		const toLabel = svg("text", { class: "rnd-place rnd-place-to", "text-anchor": "middle" });
 		const pins: Globe["pins"] = [];
 		const pinLayer = svg("g", { class: "rnd-pins" });
 		const seen = new Set<string>();
@@ -1268,28 +1290,41 @@ const themes = [
 				// the flight rises off the surface by a share of its length; a point behind the globe shows once it clears the rim
 				let line = "";
 				let tip: number[] | undefined;
+				let heading = 0;
 				if (f && f.progress > 0) {
 					const a = vectorOf(f.from);
 					const b = vectorOf(f.to);
 					const angle = Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1));
 					const steps = 64;
 					let pen = false;
-					for (let k = 0; k <= steps * f.progress; k++) {
-						const t = Math.min(k / steps, f.progress);
+					// whole steps up to the plane, then the plane's exact place, so it moves on every frame
+					const ts = Array.from({ length: Math.floor(steps * f.progress) + 1 }, (_, k) => k / steps);
+					if (ts[ts.length - 1] < f.progress) ts.push(f.progress);
+					for (const t of ts) {
 						const w = angle < 1e-6 ? [1 - t, t] : [Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle)];
 						const p = at(spotAt(a.map((n, j) => w[0] * n + w[1] * b[j])), v, scale, 1 + 0.32 * (angle / Math.PI) * Math.sin(Math.PI * t));
 						const shows = (p[2] > 0 || Math.hypot(p[0], p[1]) > scale) && Math.hypot(p[0], p[1]) < 100;
 						if (shows) line += `${pen ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+						if (shows && tip) heading = Math.atan2(p[1] - tip[1], p[0] - tip[0]);
 						pen = shows;
 						tip = shows ? p : undefined;
 					}
 				}
 				route.setAttribute("d", line);
-				plane.setAttribute("visibility", tip && f && f.progress < 1 ? "visible" : "hidden");
-				if (tip) {
-					plane.setAttribute("cx", tip[0].toFixed(1));
-					plane.setAttribute("cy", tip[1].toFixed(1));
+				// the two ends are named once the plane leaves, and once it lands; a name stays inside the globe
+				for (const [label, place, shown] of [[fromLabel, f?.from, !!f && f.progress > 0], [toLabel, f?.to, !!f && f.progress >= 1]] as const) {
+					const spot = place && at(place, v, scale);
+					const visible = shown && !!spot && spot[2] > 0.05 && Math.hypot(spot[0], spot[1]) < 97;
+					label.setAttribute("visibility", visible ? "visible" : "hidden");
+					if (!visible || !spot || !place) continue;
+					const name = label === toLabel && place.country.toLowerCase() !== place.name.toLowerCase() ? `${place.name}, ${place.country}` : place.name;
+					label.textContent = name;
+					const half = name.length * (label === toLabel ? 3.4 : 2.8);
+					label.setAttribute("x", clamp(spot[0], -96 + half, 96 - half).toFixed(1));
+					label.setAttribute("y", (spot[1] < -80 ? spot[1] + 16 : spot[1] - 9).toFixed(1));
 				}
+				plane.setAttribute("visibility", tip && f && f.progress < 1 ? "visible" : "hidden");
+				if (tip) plane.setAttribute("transform", `translate(${tip[0].toFixed(1)} ${tip[1].toFixed(1)}) rotate(${((heading * 180) / Math.PI + 90).toFixed(1)}) scale(0.62) translate(-12 -12)`);
 			},
 		};
 		const el = svg(
@@ -1302,6 +1337,8 @@ const themes = [
 			pinLayer,
 			route,
 			plane,
+			fromLabel,
+			toLabel,
 		);
 		globes.set(el, globe);
 		globe.draw(globe.view, flight, zoom);
@@ -1373,7 +1410,13 @@ const themes = [
 					wheelTurn = 0;
 					text.append(h("p", { class: "rnd-tugas" }, "\u00a0"));
 					const texts = wheelSlices(row).map((j) => list.items[j].text);
-					el.append(h("div", { class: `rnd-wheel${bumi ? " rnd-globe" : ""}` }, bumi ? buildGlobe(texts) : buildWheel(texts)));
+					el.append(h("div", { class: `rnd-wheel${bumi ? " rnd-globe" : ""}` }, buildWheel(texts), ...(bumi ? [buildGlobe(texts)] : [])));
+					if (bumi) reveal(el, 0);
+				}
+				if (i === 0) {
+					passFinals = [];
+					passOpen.hidden = true;
+					closePass(true);
 				}
 				// a plain row keeps its old markup: label and value straight in the row
 				el.append(...(roda ? [text] : text.childNodes));
@@ -1551,16 +1594,13 @@ const themes = [
 
 	// the wheel turns clockwise four whole times plus the way to the picked slice, over 1.9× the list's duration (3 s at
 	// normal speed). A cubic ease-out leaves an eighth of the turn for the second half, so the stop builds rather than drags.
-	const spinWheel = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
+	const turnWheel = async (el: HTMLElement, slices: number[], index: number, duration: number, id: number) => {
 		const disc = el.querySelector(".rnd-disc") as SVGGElement;
 		const step = 360 / slices.length;
 		const target = -(slices.indexOf(index) + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
 		const still = reducedMotion.matches;
 		const from = wheelTurn;
 		const to = target + 360 * Math.ceil((from + 360 * (still ? 0 : 4) - target) / 360);
-		// the route keeps its waiting mark while the wheel turns
-		el.classList.remove("rnd-landed", "rnd-settled");
-		el.classList.add("rnd-spinning");
 		let passed = Math.floor(from / step);
 		await frames(still ? 1 : duration * 1.9, (t) => {
 			if (id !== shuffleId) return;
@@ -1572,42 +1612,80 @@ const themes = [
 				tick();
 			}
 		});
-		if (id !== shuffleId) return;
+		if (id !== shuffleId) return false;
 		wheelTurn = to % 360;
 		disc.setAttribute("transform", `rotate(${wheelTurn.toFixed(2)})`);
+		disc.querySelectorAll(".rnd-slice")[slices.indexOf(index)].classList.add("rnd-slice-win");
+		if (!still) bouncePointer(el.querySelector(".rnd-pointer") as SVGPathElement);
+		return true;
+	};
+
+	// the row shows its route and study time, with the bell and the pop
+	const land = (el: HTMLElement, final: string) => {
 		showValue(el, final);
 		el.dataset.value = final;
 		showProgress();
 		el.classList.remove("rnd-wait", "rnd-spinning");
 		el.classList.add("rnd-settled");
-		disc.querySelectorAll(".rnd-slice")[slices.indexOf(index)].classList.add("rnd-slice-win");
 		ding();
 		thunk(valueOf(el));
-		if (!still) bouncePointer(el.querySelector(".rnd-pointer") as SVGPathElement);
 	};
 
-	// the globe turns eastward three whole times plus the way to the flight's middle, over the wheel's 1.9× duration, then
-	// flies the route along its great circle and drops the pin. A route with no known place still spins and stops anywhere.
-	const spinGlobe = async (el: HTMLElement, final: string, duration: number, id: number) => {
+	const spinWheel = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
+		// the route keeps its waiting mark while the wheel turns
+		el.classList.remove("rnd-landed", "rnd-settled");
+		el.classList.add("rnd-spinning");
+		if (await turnWheel(el, slices, index, duration, id)) land(el, final);
+	};
+
+	// bumi: the wheel shrinks away and the globe grows in its place (shown 0 → 1), or back again
+	const reveal = (el: HTMLElement, shown: number) => {
+		const wheel = el.querySelector(".rnd-wheel > svg:not(.rnd-globe-svg)") as SVGSVGElement | null;
+		const globe = el.querySelector(".rnd-globe-svg") as SVGSVGElement | null;
+		if (!wheel || !globe) return;
+		el.dataset.globe = shown >= 1 ? "shown" : shown <= 0 ? "hidden" : "turning";
+		wheel.style.opacity = (1 - shown).toFixed(3);
+		wheel.style.transform = `scale(${(1 - 0.3 * shown).toFixed(3)}) rotate(${(-25 * shown).toFixed(1)}deg)`;
+		wheel.style.visibility = shown >= 1 ? "hidden" : "";
+		globe.style.opacity = shown.toFixed(3);
+		globe.style.transform = `scale(${(0.7 + 0.3 * shown).toFixed(3)})`;
+		globe.style.visibility = shown <= 0 ? "hidden" : "";
+	};
+	const swap = (el: HTMLElement, from: number, to: number, ms: number, id: number) =>
+		reducedMotion.matches ? reveal(el, to) : frames(ms, (t) => id === shuffleId && reveal(el, from + (to - from) * (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)));
+
+	// bumi: the wheel picks the route, then gives way to the globe, which rolls a turn eastward to the middle of the route
+	// (zooming in to fit it), flies the great circle and drops the destination pin. A route with no known place still
+	// lands, with the globe stopped anywhere.
+	const spinGlobe = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
 		const globe = globes.get(el.querySelector(".rnd-globe-svg") as Element) as Globe;
 		const still = reducedMotion.matches;
+		el.classList.remove("rnd-landed", "rnd-settled");
+		el.classList.add("rnd-spinning");
+		if (el.dataset.globe !== "hidden") await swap(el, 1, 0, 320, id);
+		if (id !== shuffleId || !(await turnWheel(el, slices, index, duration, id))) return;
+		if (!still) await sleep(380);
+		await swap(el, 0, 1, 520, id);
+		if (id !== shuffleId) return;
 		const from = globe.view;
 		const target = viewFor(final) ?? { lat: (Math.random() - 0.5) * 0.8, lon: Math.random() * 2 * Math.PI };
 		// the view's longitude falls, so the land runs left to right as the Earth turns
-		const lon = target.lon - 2 * Math.PI * Math.ceil((target.lon - from.lon + (still ? 0 : 3 * 2 * Math.PI)) / (2 * Math.PI));
+		const lon = target.lon - 2 * Math.PI * Math.ceil((target.lon - from.lon + (still ? 0 : 2 * Math.PI)) / (2 * Math.PI));
 		const step = 24 * radians;
-		el.classList.remove("rnd-landed", "rnd-settled");
-		el.classList.add("rnd-spinning");
 		let passed = Math.floor(from.lon / step);
 		// out to the whole globe while it gathers speed, then in on the flight as it slows
 		const zoomFrom = globe.zoom;
 		const zoomTo = zoomFor(final);
 		const smooth = (u: number) => u * u * (3 - 2 * u);
-		await frames(still ? 1 : duration * 1.9, (t) => {
+		const { from: start, to: end } = legsOf(final);
+		const others = globe.pins.filter(({ spot }) => ![start, end].some((place) => place && place.lat === spot.lat && place.lon === spot.lon));
+		for (const pin of globe.pins) pin.el.style.opacity = "";
+		await frames(still ? 1 : duration * 1.2, (t) => {
 			if (id !== shuffleId) return;
+			for (const pin of others) pin.el.style.opacity = (1 - 0.7 * smooth(clamp((t - 0.6) / 0.4, 0, 1))).toFixed(2);
 			const e = easeOut(t);
 			const view = { lat: from.lat + (target.lat - from.lat) * e, lon: from.lon + (lon - from.lon) * e };
-			const zoom = t < 0.25 ? zoomFrom + (1 - zoomFrom) * smooth(t / 0.25) : t > 0.6 ? 1 + (zoomTo - 1) * smooth((t - 0.6) / 0.4) : 1;
+			const zoom = t < 0.25 ? zoomFrom + (1 - zoomFrom) * smooth(t / 0.25) : t > 0.5 ? 1 + (zoomTo - 1) * smooth((t - 0.5) / 0.5) : 1;
 			globe.draw(view, undefined, still ? zoomTo : zoom);
 			if (Math.floor(view.lon / step) !== passed) {
 				passed = Math.floor(view.lon / step);
@@ -1619,17 +1697,12 @@ const themes = [
 		const flight = flightFor(final, 0);
 		if (flight && !still)
 			await frames(duration * 0.5, (t) => {
-				if (id === shuffleId) globe.draw(view, { ...flight, progress: t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2 });
+				if (id === shuffleId) globe.draw(view, { ...flight, progress: smooth(t) });
 			});
 		if (id !== shuffleId) return;
+		for (const pin of others) pin.el.style.opacity = "0.3";
 		globe.draw(view, flight && { ...flight, progress: 1 });
-		showValue(el, final);
-		el.dataset.value = final;
-		showProgress();
-		el.classList.remove("rnd-wait", "rnd-spinning");
-		el.classList.add("rnd-settled");
-		ding();
-		thunk(valueOf(el));
+		land(el, final);
 		const pin = pinOf(globe, final);
 		if (pin) {
 			pin.el.classList.add("rnd-pin-win");
@@ -1656,6 +1729,113 @@ const themes = [
 			const hop = t < 0.6 ? 7 * Math.sin((Math.PI * t) / 0.6) : 2.5 * Math.sin((Math.PI * (t - 0.6)) / 0.4);
 			pointer.setAttribute("transform", t < 1 ? `translate(0 ${(-hop).toFixed(2)})` : "");
 		});
+
+	// the boarding pass for the landed route: the airports and their cities, the flight's distance and time, the study
+	// time as the mission, every other list as a field, and the affiliate code on the stub. Seat, gate and flight number
+	// are drawn fresh for each spin.
+	let passFinals: string[] = [];
+	const planeIcon = () =>
+		svg(
+			"svg",
+			{ viewBox: "0 0 24 24", class: "rnd-pass-plane", "aria-hidden": "true" },
+			svg("path", { d: "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" }),
+		);
+	const barcode = (seed: string) => {
+		let hash = 2166136261;
+		for (const c of seed) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+		const bars: SVGElement[] = [];
+		for (let x = 0; x < 96; ) {
+			hash = Math.imul(hash ^ (hash >>> 13), 1597334677) >>> 0;
+			const width = 1 + (hash % 3);
+			if ((hash >>> 4) % 2) bars.push(svg("rect", { x: String(x), y: "0", width: String(width), height: "30" }));
+			x += width + 1;
+		}
+		return svg("svg", { viewBox: "0 0 96 30", preserveAspectRatio: "none", class: "rnd-pass-code", "aria-hidden": "true" }, ...bars);
+	};
+	const buildPass = () => {
+		const final = passFinals[0];
+		const { route, minutes } = routeOf(final);
+		const parts = route.split(/\s*(?:→|->)\s*/).filter(Boolean);
+		const { from, to } = legsOf(final);
+		const end = (place: Place | undefined, name: string) =>
+			h(
+				"div",
+				{ class: "rnd-pass-end" },
+				h("b", {}, place?.code ?? (name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "???")),
+				h("span", {}, name),
+				h("small", {}, place?.country ?? "\u00a0"),
+			);
+		const km = from && to ? Math.round(Math.acos(clamp(vectorOf(from).reduce((sum, n, k) => sum + n * vectorOf(to)[k], 0), -1, 1)) * 6371) : 0;
+		const now = new Date();
+		const boarding = new Date(Math.ceil((now.getTime() + 20 * 60000) / 300000) * 300000);
+		const seat = `${1 + randomInt(38)}${"ABCDEF"[randomInt(6)]}`;
+		const gate = `${"ABCDE"[randomInt(5)]}${1 + randomInt(24)}`;
+		const flight = `BLJ ${100 + randomInt(900)}`;
+		const field = (label: string, value: string) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
+		const others = shown.slice(1).map((row, i) => field(row.list.label || `Daftar ${i + 2}`, passFinals[i + 1] ?? ""));
+		passEl.replaceChildren(
+			h(
+				"div",
+				{ class: "rnd-pass-card", role: "dialog", "aria-label": "Boarding pass" },
+				h(
+					"div",
+					{ class: "rnd-pass-main" },
+					h("div", { class: "rnd-pass-band" }, h("span", {}, planeIcon(), "Boarding pass"), h("span", {}, state.judul || "Penerbangan belajar")),
+					h("div", { class: "rnd-pass-route" }, end(from, parts.length > 1 ? parts[0] : "—"), h("div", { class: "rnd-pass-line" }, planeIcon()), end(to, parts.at(-1) ?? route)),
+					h(
+						"dl",
+						{ class: "rnd-pass-fields" },
+						field("Penerbangan", flight),
+						field("Tanggal", now.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })),
+						field("Boarding", boarding.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })),
+						field("Gate", gate),
+						field("Kursi", seat),
+						field("Waktu terbang", minutes ? spoken(minutes) : "—"),
+						...(km ? [field("Jarak", `${km.toLocaleString("id-ID")} km`)] : []),
+					),
+					h("p", { class: "rnd-pass-mission" }, taskOf(final) || "Belajar sepanjang penerbangan"),
+					others.length ? h("dl", { class: "rnd-pass-fields rnd-pass-lists" }, ...others) : "",
+				),
+				h(
+					"div",
+					{ class: "rnd-pass-stub" },
+					h("dl", { class: "rnd-pass-fields" }, field("Penerbangan", flight), field("Kursi", seat), field("Gate", gate)),
+					barcode(`${route}${flight}${seat}`),
+					state.kode ? h("p", { class: "rnd-pass-kode" }, h("span", {}, "Pakai kode"), " ", h("strong", {}, state.kode)) : "",
+				),
+			),
+			h("button", { type: "button", class: "rnd-pass-close", "data-act": "pass-close" }, "Tutup"),
+		);
+	};
+	// the pass slides up out of the bottom of the screen with a slight turn, and back down when closed
+	let passAnimation = 0;
+	// the card keeps one layout and shrinks to fit the screen, so a phone on its side shows all of it
+	let passScale = 1;
+	const movePass = (shown: number) => {
+		const card = passEl.querySelector<HTMLElement>(".rnd-pass-card");
+		passEl.style.setProperty("--rnd-pass-shown", shown.toFixed(3));
+		if (card) card.style.transform = `translateY(${((1 - shown) * 110).toFixed(1)}vh) rotate(${((1 - shown) * -6).toFixed(2)}deg) scale(${passScale.toFixed(3)})`;
+	};
+	const openPass = async () => {
+		if (!passFinals.length || !passEl.hidden) return;
+		buildPass();
+		passEl.hidden = false;
+		const card = passEl.querySelector(".rnd-pass-card") as HTMLElement;
+		passScale = Math.min(1, (passEl.clientHeight * 0.84) / card.offsetHeight, (passEl.clientWidth * 0.94) / card.offsetWidth);
+		const id = ++passAnimation;
+		if (reducedMotion.matches) return movePass(1);
+		await frames(650, (t) => id === passAnimation && movePass(1 - (1 - t) ** 3 + Math.sin(Math.PI * t) * 0.03));
+		if (id === passAnimation) movePass(1);
+		passEl.querySelector<HTMLButtonElement>(".rnd-pass-close")?.focus({ preventScroll: true });
+	};
+	const closePass = async (now = false) => {
+		if (passEl.hidden) return;
+		const id = ++passAnimation;
+		if (!now && !reducedMotion.matches) await frames(320, (t) => id === passAnimation && movePass(1 - t * t));
+		if (id !== passAnimation) return;
+		passEl.hidden = true;
+		passEl.replaceChildren();
+	};
 
 	const confetti = () => {
 		if (reducedMotion.matches) return;
@@ -1733,6 +1913,9 @@ const themes = [
 		stage.dataset.state = "shuffling";
 		cue.hidden = true;
 		actions.hidden = true;
+		passFinals = [];
+		passOpen.hidden = true;
+		closePass(true);
 		resetRows();
 		showProgress();
 		const gulir = state.gaya === "gulir" && !reducedMotion.matches;
@@ -1741,7 +1924,7 @@ const themes = [
 			row !== shown[0] || spin < 0
 				? rollOne(el, row, final, duration, id)
 				: state.bentuk === "bumi"
-					? spinGlobe(el, final, duration, id)
+					? spinGlobe(el, wheelSlices(row), spin, final, duration, id)
 					: spinWheel(el, wheelSlices(row), spin, final, duration, id);
 		if (state.mode === "bareng") {
 			await Promise.all(elements.map((el, i) => roller(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
@@ -1757,6 +1940,8 @@ const themes = [
 		const link = challengeLink(finals);
 		cardLink.hidden = !link;
 		if (link) cardLink.href = link;
+		passFinals = spin >= 0 ? finals : [];
+		passOpen.hidden = !passFinals.length;
 		stage.dataset.state = "done";
 		actions.hidden = false;
 		if (gulir) confetti();
@@ -1958,7 +2143,9 @@ const themes = [
 	stage.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement;
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-		if (act === "back") hide();
+		if (act === "pass") openPass();
+		else if (act === "pass-close" || (!passEl.hidden && target.closest("#rnd-pass"))) closePass();
+		else if (act === "back") hide();
 		else if (act === "layout") setLayoutMode(true);
 		else if (act === "layout-done") leaveLayout();
 		else if (act === "layout-reset") {
@@ -1984,7 +2171,11 @@ const themes = [
 			const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
 			moveTo(target, box.left + box.width / 2 + (dx * rect.width) / 100, box.top + box.height / 2 + (dy * rect.height) / 100);
 			savePos(target);
-		} else if (event.key === "Escape") {
+		} else if (!passEl.hidden && (event.key === "Escape" || event.key === "b" || event.key === "B")) {
+			event.preventDefault();
+			closePass();
+		} else if ((event.key === "b" || event.key === "B") && !passOpen.hidden && stage.dataset.state === "done" && !layout) openPass();
+		else if (event.key === "Escape") {
 			if (layout) leaveLayout();
 			else hide();
 		} else if ((event.key === " " || event.key === "Enter") && !onControl && !layout) {
@@ -4304,18 +4495,316 @@ const themes = [
 		stroke-width: 2;
 	}
 
+	/* the flight is a dotted line, as a route is drawn on a map */
 	:global(.rnd-flight) {
 		fill: none;
 		stroke: var(--rnd-tint);
 		stroke-width: 2.6;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+		stroke-dasharray: 0.1 5.4;
 	}
+
+	:global(.rnd-place) {
+		fill: currentColor;
+		stroke: var(--rnd-bg, #fff);
+		stroke-width: 3.2;
+		stroke-linejoin: round;
+		paint-order: stroke;
+		font-size: 9px;
+		font-weight: 700;
+	}
+
+	:global(.rnd-place-to) {
+		font-size: 11px;
+	}
+
+	/* bumi: the wheel and the globe share one square; the script crossfades them */
+	.rnd-rows :global(.rnd-globe) {
+		position: relative;
+	}
+
+	.rnd-rows :global(.rnd-globe > svg) {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* the boarding pass: a paper ticket over the screen, banded in the theme's colour, with a torn-off stub */
+	.rnd-pass {
+		--rnd-pass-band: #111;
+		--rnd-pass-band-ink: #fff;
+		--rnd-pass-accent: #111;
+		position: absolute;
+		inset: 0;
+		z-index: 30;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1.2rem;
+		overflow: hidden;
+		background: color-mix(in srgb, var(--rnd-bg, #fff) calc(var(--rnd-pass-shown, 1) * 72%), transparent);
+		font-family: Inter, system-ui, sans-serif;
+		text-align: left;
+	}
+
+	.rnd-pass[hidden] {
+		display: none;
+	}
+
+	.rnd-stage.rnd-tema-kuning .rnd-pass {
+		--rnd-pass-band-ink: #ffc21a;
+	}
+
+	.rnd-stage.rnd-tema-kuis .rnd-pass {
+		--rnd-pass-band: #17143f;
+		--rnd-pass-band-ink: #ffd21f;
+		--rnd-pass-accent: #17143f;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-pass {
+		--rnd-pass-band: #f76703;
+		--rnd-pass-accent: #b84c00;
+	}
+
+	.rnd-pass :global(.rnd-pass-card) {
+		display: flex;
+		flex: none;
+		width: min(92vw, 60rem);
+		border-radius: 1.2rem;
+		background: #fff;
+		color: #141414;
+		box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
+		overflow: hidden;
+		will-change: transform;
+	}
+
+	.rnd-pass :global(.rnd-pass-main) {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: clamp(0.6rem, 2.2vh, 1.4rem);
+		padding-bottom: clamp(0.9rem, 3vh, 1.8rem);
+	}
+
+	.rnd-pass :global(.rnd-pass-band) {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.8rem clamp(1rem, 3vw, 2rem);
+		background: var(--rnd-pass-band);
+		color: var(--rnd-pass-band-ink);
+		font-size: clamp(0.75rem, 1.4vw, 1rem);
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.rnd-pass :global(.rnd-pass-band span) {
+		display: flex;
+		align-items: center;
+		gap: 0.5em;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.rnd-pass :global(.rnd-pass-plane) {
+		width: 1.3em;
+		height: 1.3em;
+		flex: none;
+		fill: currentColor;
+		transform: rotate(90deg);
+	}
+
+	.rnd-pass :global(.rnd-pass-route) {
+		display: flex;
+		align-items: center;
+		gap: clamp(0.6rem, 2vw, 1.6rem);
+		padding: 0 clamp(1rem, 3vw, 2rem);
+	}
+
+	.rnd-pass :global(.rnd-pass-end) {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.rnd-pass :global(.rnd-pass-end:last-child) {
+		align-items: flex-end;
+		text-align: right;
+	}
+
+	.rnd-pass :global(.rnd-pass-end b) {
+		font-size: clamp(2.6rem, 7vw, 5.2rem);
+		font-weight: 900;
+		line-height: 1;
+		letter-spacing: -0.02em;
+		color: var(--rnd-pass-accent);
+	}
+
+	.rnd-pass :global(.rnd-pass-end span) {
+		font-size: clamp(0.95rem, 1.8vw, 1.35rem);
+		font-weight: 700;
+	}
+
+	.rnd-pass :global(.rnd-pass-end small) {
+		font-size: clamp(0.75rem, 1.2vw, 0.95rem);
+		color: #6b6b6b;
+	}
+
+	.rnd-pass :global(.rnd-pass-line) {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2rem;
+		height: 2px;
+		background: repeating-linear-gradient(90deg, #b5b5b5 0 0.5rem, transparent 0.5rem 0.9rem);
+		color: var(--rnd-pass-accent);
+	}
+
+	.rnd-pass :global(.rnd-pass-line .rnd-pass-plane) {
+		width: 2rem;
+		height: 2rem;
+		padding: 0 0.3rem;
+		background: #fff;
+	}
+
+	.rnd-pass :global(.rnd-pass-fields) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+		gap: 0.7rem 1.2rem;
+		margin: 0;
+		padding: 0 clamp(1rem, 3vw, 2rem);
+	}
+
+	.rnd-pass :global(.rnd-pass-fields dt) {
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: #6b6b6b;
+	}
+
+	.rnd-pass :global(.rnd-pass-fields dd) {
+		margin: 0.15rem 0 0;
+		font-size: clamp(0.95rem, 1.6vw, 1.2rem);
+		font-weight: 800;
+	}
+
+	.rnd-pass :global(.rnd-pass-mission) {
+		margin: 0 clamp(1rem, 3vw, 2rem);
+		padding: 0.7rem 1rem;
+		border-radius: 0.7rem;
+		background: color-mix(in srgb, var(--rnd-pass-band) 10%, #fff);
+		color: var(--rnd-pass-accent);
+		font-size: clamp(1.1rem, 2.4vw, 1.8rem);
+		font-weight: 900;
+		text-wrap: balance;
+	}
+
+	.rnd-pass :global(.rnd-pass-stub) {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 1rem;
+		width: clamp(11rem, 22vw, 15rem);
+		padding: 3.6rem 0 1.4rem;
+		border-left: 2px dashed #c9c9c9;
+	}
+
+	.rnd-pass :global(.rnd-pass-stub .rnd-pass-fields) {
+		grid-template-columns: 1fr;
+		gap: 0.6rem;
+		padding: 0 1.2rem;
+	}
+
+	.rnd-pass :global(.rnd-pass-code) {
+		display: block;
+		width: calc(100% - 2.4rem);
+		height: 3.2rem;
+		margin: 0 1.2rem;
+		fill: #141414;
+	}
+
+	.rnd-pass :global(.rnd-pass-kode) {
+		margin: 0 1.2rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
+
+	.rnd-pass :global(.rnd-pass-kode strong) {
+		font-weight: 900;
+		color: var(--rnd-pass-accent);
+	}
+
+	.rnd-pass :global(.rnd-pass-close) {
+		position: absolute;
+		top: max(1rem, 2vh);
+		right: max(1rem, 2vw);
+		padding: 0.55rem 1.3rem;
+		border: 2px solid currentColor;
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+		opacity: calc(var(--rnd-pass-shown, 1) * 0.85);
+		transition: opacity 0.4s;
+	}
+
+	@media (hover: hover) {
+		.rnd-stage.rnd-style-gulir[data-idle] .rnd-pass :global(.rnd-pass-close) {
+			opacity: 0;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.rnd-pass :global(.rnd-pass-band span + span) {
+			display: none;
+		}
+	}
+
+	/* a phone held upright: the stub tears off below instead of beside */
+	@media (orientation: portrait) {
+		.rnd-pass :global(.rnd-pass-card) {
+			flex-direction: column;
+			width: min(92vw, 28rem);
+		}
+
+		.rnd-pass :global(.rnd-pass-stub) {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			width: auto;
+			padding: 1rem 0;
+			border-left: 0;
+			border-top: 2px dashed #c9c9c9;
+		}
+
+		.rnd-pass :global(.rnd-pass-stub .rnd-pass-fields) {
+			display: none;
+		}
+
+		.rnd-pass :global(.rnd-pass-code) {
+			flex: 1;
+			height: 2.6rem;
+		}
+	}
+
+	/* the bar never gives way to a tall wheel row: the screen overflows instead, and fitRows shrinks the rows */
 
 	:global(.rnd-plane) {
 		fill: var(--rnd-tint);
-		stroke: currentColor;
-		stroke-width: 1.2;
+		stroke: var(--rnd-bg, #fff);
+		stroke-width: 1.6;
+		stroke-linejoin: round;
+		paint-order: stroke;
 	}
 
 	/* the bar never gives way to a tall wheel row: the screen overflows instead, and fitRows shrinks the rows */
