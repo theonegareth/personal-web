@@ -24,6 +24,7 @@ const themes = [
 					<summary>Contoh <span aria-hidden="true">▾</span></summary>
 					<div class="rnd-menu-panel" role="group" aria-label="Mulai dari contoh">
 						<button type="button" data-preset="belajar">Tantangan belajar</button>
+						<button type="button" data-preset="terbang">Belajar sepanjang penerbangan</button>
 						<button type="button" data-preset="nama">Siapa yang jawab?</button>
 						<button type="button" data-preset="kosong">Kosongkan</button>
 					</div>
@@ -82,6 +83,16 @@ const themes = [
 						}
 					</fieldset>
 					<div class="rnd-grid">
+						<fieldset class="rnd-seg-field rnd-seg-wide">
+							<legend class="rnd-caps">Bentuk daftar pertama</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="bentuk" value="baris" checked /><span>Baris</span></label>
+								<label><input type="radio" name="bentuk" value="roda" /><span>Roda putar</span></label>
+							</div>
+							<p class="rnd-hint rnd-roda-hint" id="rnd-roda-hint" hidden>
+								Daftar pertama berputar di roda. Tulis <code>Asal → Tujuan · 1j 50m</code>: waktu setelah <code>·</code> jadi lama belajar.
+							</p>
+						</fieldset>
 						<fieldset class="rnd-seg-field rnd-seg-wide">
 							<legend class="rnd-caps">Tata letak</legend>
 							<div class="rnd-seg">
@@ -198,7 +209,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -220,6 +231,7 @@ const themes = [
 	const temas = ["catatan", "kuning", "kuis", "pelajarin"];
 	const brandSrc = "/brand/pelajarin.png";
 	const tatas = ["kiri", "tengah", "kanan", "rata"];
+	const bentuks = ["baris", "roda"];
 	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
 	// links made before garis= had lines in every placement but tengah
@@ -228,7 +240,7 @@ const themes = [
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "bentuk", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -244,7 +256,45 @@ const themes = [
 
 	const cleanKode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
 
-	const presets: Record<string, () => Pick<State, "judul" | "lists">> = {
+	// a route reads "Jakarta → Singapura · 1j 50m": what follows the last · is the flight time
+	const parseMinutes = (text: string) => {
+		const clock = text.match(/^(\d{1,2}):(\d{2})$/);
+		if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+		const hours = text.match(/(\d{1,2})\s*(?:jam|j|h)(?![a-z])/i);
+		const minutes = text.match(/(\d{1,3})\s*(?:menit|m)(?![a-z])/i);
+		return hours || minutes ? Number(hours?.[1] ?? 0) * 60 + Number(minutes?.[1] ?? 0) : 0;
+	};
+	const routeOf = (text: string) => {
+		const at = text.lastIndexOf("·");
+		const minutes = at >= 0 ? parseMinutes(text.slice(at + 1).trim()) : 0;
+		return { route: minutes ? text.slice(0, at).trim() : text.trim(), minutes };
+	};
+	const spoken = (minutes: number) => {
+		const hours = Math.floor(minutes / 60);
+		return [hours ? `${hours} jam` : "", minutes % 60 ? `${minutes % 60} menit` : ""].filter(Boolean).join(" ");
+	};
+	const taskOf = (text: string) => {
+		const { minutes } = routeOf(text);
+		return minutes ? `Belajar selama ${spoken(minutes)}` : "";
+	};
+
+	// scheduled block times of nonstop flights from Jakarta (CGK), December 2026 timetables; sources in PR #21
+	const routes = [
+		"Jakarta → Singapura · 1j 45m",
+		"Jakarta → Bali · 1j 55m",
+		"Jakarta → Kuala Lumpur · 2j 10m",
+		"Jakarta → Medan · 2j 25m",
+		"Jakarta → Makassar · 2j 30m",
+		"Jakarta → Bangkok · 3j 30m",
+		"Jakarta → Hong Kong · 4j 45m",
+		"Jakarta → Seoul · 7j",
+		"Jakarta → Tokyo · 7j 10m",
+		"Jakarta → Sydney · 7j 10m",
+		"Jakarta → Dubai · 8j 15m",
+		"Jakarta → Amsterdam · 14j 50m",
+	];
+
+	const presets: Record<string, () => Pick<State, "judul" | "lists"> & { bentuk?: string }> = {
 		belajar: () => ({
 			judul: "Challenge Belajar Matkul Random",
 			lists: [
@@ -255,6 +305,14 @@ const themes = [
 				newList(["60 halaman", "130 halaman", "300 halaman", "450 halaman", "697 halaman", "789 halaman"]),
 				newList(["Besok", "2 hari", "3 hari", "5 hari", "7 hari", "14 hari"]),
 				newList(["80", "85", "90", "95", "100"], { label: "Target nilai", size: "b" }),
+			],
+		}),
+		terbang: () => ({
+			judul: "Belajar sepanjang penerbangan",
+			bentuk: "roda",
+			lists: [
+				newList(routes, { size: "b" }),
+				newList(["Anatomi Fisiologi", "Farmakologi", "Biokimia", "Kalkulus Dasar", "Statistika", "Akuntansi Dasar"], { label: "Matkul" }),
 			],
 		}),
 		nama: () => ({ judul: "Siapa yang jawab?", lists: [newList(["Andi", "Budi", "Citra", "Dewi", "Eko", "Fitri"], { size: "b" })] }),
@@ -290,7 +348,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -345,6 +403,7 @@ const themes = [
 		state.judul = String(data.get("judul") ?? "").trim();
 		state.kode = cleanKode(String(data.get("kode") ?? ""));
 		state.tema = String(data.get("tema") ?? "catatan");
+		state.bentuk = String(data.get("bentuk") ?? "baris");
 		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
@@ -367,6 +426,7 @@ const themes = [
 		control("mode").value = state.mode;
 		control("laju").value = state.laju;
 		control("tema").value = state.tema;
+		control("bentuk").value = state.bentuk;
 		control("tata").value = state.tata;
 		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
 		if (style) style.checked = true;
@@ -832,6 +892,7 @@ const themes = [
 		if (state.judul) params.set("judul", state.judul);
 		if (state.kode) params.set("kode", state.kode);
 		if (state.tema !== "catatan") params.set("tema", state.tema);
+		if (state.bentuk !== "baris") params.set("bentuk", state.bentuk);
 		if (state.tata !== tataDefault(state.tema)) params.set("tata", state.tata);
 		if (state.garis !== garisDefault(state.tata)) params.set("garis", state.garis ? "1" : "0");
 		if (state.tunggu !== "tanya") params.set("tunggu", state.tunggu);
@@ -867,6 +928,7 @@ const themes = [
 		state.warna = pick(params.get("warna"), warnas, "kuning");
 		// links made before themes existed carry only warna, and keep the yellow look they were made with
 		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
+		state.bentuk = pick(params.get("bentuk"), bentuks, "baris");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
 		state.garis = params.has("garis") ? params.get("garis") === "1" : garisDefault(state.tata);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
@@ -911,11 +973,14 @@ const themes = [
 			h(
 				"div",
 				{ class: "rnd-p-rows" },
-				...rows.map((row) => {
-					const el = h("div", { class: `rnd-p-row rnd-size-${row.list.size}` });
+				...rows.map((row, i) => {
+					const roda = i === 0 && state.bentuk === "roda";
+					const el = h("div", { class: `rnd-p-row rnd-size-${row.list.size}${roda ? " rnd-p-roda" : ""}` });
 					el.style.color = textColours[row.list.colour]?.value ?? "";
+					if (roda) el.append(h("span", { class: "rnd-p-wheel" }, buildWheel(wheelSlices(row).map((j) => row.list.items[j].text))));
 					if (row.list.label) el.append(h("span", { class: "rnd-p-label" }, row.list.label));
-					el.append(h("span", { class: "rnd-p-value" }, sampleOf(row)));
+					el.append(h("span", { class: "rnd-p-value" }, roda ? routeOf(sampleOf(row)).route : sampleOf(row)));
+					if (roda && taskOf(sampleOf(row))) el.append(h("span", { class: "rnd-p-tugas" }, taskOf(sampleOf(row))));
 					return el;
 				}),
 			),
@@ -926,13 +991,17 @@ const themes = [
 		sample.hidden = !state.kode;
 		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
 		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning";
-		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), labelOf("tata"), labelOf("gaya")].join(" · ");
+		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk !== "roda";
+		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), state.bentuk === "roda" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")]
+			.filter(Boolean)
+			.join(" · ");
 	}
 
 	const applyPreset = (name: string) => {
 		const preset = (presets[name] ?? presets.kosong)();
 		state.judul = preset.judul;
 		state.lists = preset.lists;
+		state.bentuk = preset.bentuk ?? "baris";
 		state.titlePos = null;
 		bulkOpen.clear();
 		writeTop();
@@ -994,6 +1063,75 @@ const themes = [
 
 	const sampleOf = ({ list, pool }: Shown) => expand((fixedItem(list) ?? list.items[pool[0]]).text);
 
+	// roda: the first list spins on a wheel; a fixed result that is switched off still gets its slice
+	const wheelSlices = ({ list, pool }: Shown) => (fixedItem(list)?.text.trim() && !pool.includes(list.fixed) ? [...pool, list.fixed] : pool);
+	const wheelPick = ({ list, pool }: Shown) => (fixedItem(list)?.text.trim() ? list.fixed : pool[randomInt(pool.length)]);
+
+	// one origin for every route: the slices name the destination only
+	const sliceLabels = (texts: string[]) => {
+		const parts = texts.map((text) => routeOf(text).route.split(/\s*(?:→|->)\s*/));
+		const sameStart = parts.every((part) => part.length === 2 && part[0] === parts[0][0]);
+		return parts.map((part) => (sameStart ? part[1] : part.join(" → ")));
+	};
+
+	const svg = (tag: string, attrs: Record<string, string> = {}, ...children: (Node | string)[]) => {
+		const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+		for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+		el.append(...children);
+		return el;
+	};
+
+	const buildWheel = (texts: string[]) => {
+		const labels = sliceLabels(texts);
+		const n = labels.length;
+		const step = 360 / n;
+		const point = (deg: number) => {
+			const rad = ((deg - 90) * Math.PI) / 180;
+			return `${(100 * Math.cos(rad)).toFixed(2)} ${(100 * Math.sin(rad)).toFixed(2)}`;
+		};
+		// as large as the slice allows and small enough for the longest name; below 6 a name is cut with …
+		const size = clamp(Math.min(130 / n, 66 / (0.62 * Math.max(...labels.map((label) => label.length)))), 6, 12);
+		const room = Math.floor(66 / (size * 0.62) + 0.01);
+		const disc = svg(
+			"g",
+			{ class: "rnd-disc" },
+			...labels.map((label, i) =>
+				svg(
+					"g",
+					{},
+					svg("path", {
+						class: `rnd-slice rnd-slice-${n % 2 && i === n - 1 && n > 1 ? 2 : i % 2}`,
+						d: n === 1 ? "M0 -100A100 100 0 1 1 0 100A100 100 0 1 1 0 -100Z" : `M0 0L${point(i * step)}A100 100 0 ${step > 180 ? 1 : 0} 1 ${point((i + 1) * step)}Z`,
+					}),
+					// names read from the rim inward; the left half turns over, so none starts upside down
+					svg(
+						"text",
+						(i + 0.5) * step > 180
+							? { x: "-82", y: "0", transform: `rotate(${((i + 0.5) * step + 90).toFixed(2)})`, "font-size": size.toFixed(1), "text-anchor": "start", "dominant-baseline": "central" }
+							: { x: "82", y: "0", transform: `rotate(${((i + 0.5) * step - 90).toFixed(2)})`, "font-size": size.toFixed(1), "text-anchor": "end", "dominant-baseline": "central" },
+						label.length > room ? `${label.slice(0, room - 1)}…` : label,
+					),
+				),
+			),
+		);
+		return svg(
+			"svg",
+			{ viewBox: "-112 -112 224 224", "aria-hidden": "true" },
+			svg("circle", { class: "rnd-rim", r: "101" }),
+			disc,
+			svg("circle", { class: "rnd-hub", r: "13" }),
+			svg("path", { class: "rnd-pointer", d: "M0 -86L-9 -109H9Z" }),
+		);
+	};
+
+	// a wheel row shows the route as its value and the study task under it
+	const showValue = (el: HTMLElement, text: string) => {
+		const task = el.querySelector<HTMLElement>(".rnd-tugas");
+		if (!task) return void (valueOf(el).textContent = text);
+		valueOf(el).textContent = routeOf(text).route;
+		task.textContent = taskOf(text) || "\u00a0";
+	};
+
 	const buildStage = () => {
 		titleEl.textContent = state.judul;
 		titleEl.hidden = !state.judul;
@@ -1002,11 +1140,21 @@ const themes = [
 		place(titleEl, state.titlePos);
 		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}`;
 		rowsEl.replaceChildren(
-			...shown.map(({ list }) => {
-				const el = h("div", { class: `rnd-row rnd-size-${list.size}`, "data-pos": String(state.lists.indexOf(list)) });
+			...shown.map((row, i) => {
+				const { list } = row;
+				const roda = i === 0 && state.bentuk === "roda";
+				const el = h("div", { class: `rnd-row rnd-size-${list.size}${roda ? " rnd-roda" : ""}`, "data-pos": String(state.lists.indexOf(list)) });
 				el.style.color = textColours[list.colour]?.value ?? "";
-				if (list.label) el.append(h("p", { class: "rnd-label" }, list.label));
-				el.append(h("p", { class: "rnd-value" }));
+				const text = h("div", { class: "rnd-roda-text" });
+				if (list.label) text.append(h("p", { class: "rnd-label" }, list.label));
+				text.append(h("p", { class: "rnd-value" }));
+				if (roda) {
+					wheelTurn = 0;
+					text.append(h("p", { class: "rnd-tugas" }, "\u00a0"));
+					el.append(h("div", { class: "rnd-wheel" }, buildWheel(wheelSlices(row).map((j) => list.items[j].text))));
+				}
+				// a plain row keeps its old markup: label and value straight in the row
+				el.append(...(roda ? [text] : text.childNodes));
 				place(el, list.pos);
 				return el;
 			}),
@@ -1028,29 +1176,35 @@ const themes = [
 		stage.style.removeProperty("--rnd-fit");
 		if (stage.hidden || stage.dataset.state === "shuffling") return;
 		const rows = rowElements();
-		const saved = rows.map((el) => valueOf(el).textContent);
+		const saved = rows.map((el) => [valueOf(el).textContent, el.querySelector(".rnd-tugas")?.textContent ?? ""]);
 		const hidden = [cue.hidden, actions.hidden];
 		cue.hidden = false;
 		actions.hidden = false;
 		rows.forEach((el, i) => {
 			const { list, pool } = shown[i];
-			valueOf(el).textContent = pool.map((j) => expand(list.items[j].text)).reduce((a, b) => (b.length > a.length ? b : a), "");
+			showValue(el, pool.map((j) => expand(list.items[j].text)).reduce((a, b) => (b.length > a.length ? b : a), ""));
 		});
 		for (let fit = 1; fit > 0.5 && stage.scrollHeight > stage.clientHeight + 1; ) {
 			fit -= 0.05;
 			stage.style.setProperty("--rnd-fit", fit.toFixed(2));
 		}
-		rows.forEach((el, i) => (valueOf(el).textContent = saved[i]));
+		rows.forEach((el, i) => {
+			valueOf(el).textContent = saved[i][0];
+			const task = el.querySelector<HTMLElement>(".rnd-tugas");
+			if (task) task.textContent = saved[i][1];
+		});
 		[cue.hidden, actions.hidden] = hidden;
 	};
 
 	const resetRows = () => {
 		for (const el of rowElements()) {
-			el.classList.remove("rnd-landed", "rnd-rolling", "rnd-settled");
+			el.classList.remove("rnd-landed", "rnd-rolling", "rnd-settled", "rnd-spinning");
 			valueOf(el).style.transform = "";
 			valueOf(el).style.textShadow = "";
 			el.classList.toggle("rnd-wait", state.mode === "urut");
 			valueOf(el).textContent = marks[state.tunggu] ?? "?";
+			const task = el.querySelector<HTMLElement>(".rnd-tugas");
+			if (task) task.textContent = "\u00a0";
 			delete el.dataset.value;
 		}
 	};
@@ -1161,6 +1315,42 @@ const themes = [
 		thunk(value);
 	};
 
+	let wheelTurn = 0;
+
+	// the wheel turns clockwise a few whole times, eases out and stops with the picked slice under the pointer
+	const spinWheel = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
+		const disc = el.querySelector(".rnd-disc") as SVGGElement;
+		const step = 360 / slices.length;
+		const target = -(slices.indexOf(index) + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
+		const still = reducedMotion.matches;
+		const from = wheelTurn;
+		const to = target + 360 * Math.ceil((from + 360 * (still ? 0 : 3 + Math.round(duration / 700)) - target) / 360);
+		// the route keeps its waiting mark while the wheel turns
+		el.classList.remove("rnd-landed", "rnd-settled");
+		el.classList.add("rnd-spinning");
+		let passed = Math.floor(from / step);
+		await frames(still ? 1 : duration * 1.9, (t) => {
+			if (id !== shuffleId) return;
+			const turn = from + (to - from) * (1 - (1 - t) ** 4);
+			disc.setAttribute("transform", `rotate(${turn.toFixed(2)})`);
+			wheelTurn = turn;
+			if (Math.floor(turn / step) !== passed) {
+				passed = Math.floor(turn / step);
+				tick();
+			}
+		});
+		if (id !== shuffleId) return;
+		wheelTurn = to % 360;
+		disc.setAttribute("transform", `rotate(${wheelTurn.toFixed(2)})`);
+		showValue(el, final);
+		el.dataset.value = final;
+		showProgress();
+		el.classList.remove("rnd-wait", "rnd-spinning");
+		el.classList.add("rnd-settled");
+		ding();
+		thunk(valueOf(el));
+	};
+
 	const confetti = () => {
 		if (reducedMotion.matches) return;
 		const colours = [getComputedStyle(stage).color, "#ffffff", "#e0242f", "#1f5fd6", "#15803d", "#ff8a00"];
@@ -1203,6 +1393,7 @@ const themes = [
 	const challengeLink = (values: string[]) => {
 		const card: Record<string, string> = {};
 		values.forEach((value, i) => {
+			if (i === 0 && state.bentuk === "roda") return;
 			const label = shown[i].list.label;
 			const number = Number(value.match(/\d+/)?.[0] ?? 0);
 			if (/halaman/i.test(value)) {
@@ -1226,13 +1417,17 @@ const themes = [
 		const id = ++shuffleId;
 		const elements = rowElements();
 		const finals = shown.map(pickFinal);
+		const spin = state.bentuk === "roda" ? wheelPick(shown[0]) : -1;
+		if (spin >= 0) finals[0] = expand(shown[0].list.items[spin].text);
 		stage.dataset.state = "shuffling";
 		cue.hidden = true;
 		actions.hidden = true;
 		resetRows();
 		showProgress();
 		const gulir = state.gaya === "gulir" && !reducedMotion.matches;
-		const roller = gulir ? rollStrip : roll;
+		const rollOne = gulir ? rollStrip : roll;
+		const roller = (el: HTMLElement, row: Shown, final: string, duration: number, id: number) =>
+			row === shown[0] && spin >= 0 ? spinWheel(el, wheelSlices(row), spin, final, duration, id) : rollOne(el, row, final, duration, id);
 		if (state.mode === "bareng") {
 			await Promise.all(elements.map((el, i) => roller(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
 		} else {
@@ -1271,7 +1466,7 @@ const themes = [
 			stage.dataset.state = "idle";
 			for (const [i, el] of rowElements().entries()) {
 				el.classList.remove("rnd-wait", "rnd-rolling", "rnd-landed");
-				valueOf(el).textContent = el.dataset.value ?? sampleOf(shown[i]);
+				showValue(el, el.dataset.value ?? sampleOf(shown[i]));
 			}
 		} else {
 			delete stage.dataset.mode;
@@ -3652,5 +3847,230 @@ const themes = [
 
 	:global(html.rnd-open) {
 		overflow: hidden;
+	}
+
+	/* roda: the first list spins on a wheel, with its route and the study task under it, or beside it on a wide screen */
+	.rnd-rows :global(.rnd-roda) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: calc(2.2vh * var(--rnd-fit, 1));
+	}
+
+	.rnd-stage:is(.rnd-tata-kiri, .rnd-tata-rata) .rnd-rows :global(.rnd-roda) {
+		align-items: flex-start;
+	}
+
+	.rnd-stage.rnd-tata-kanan .rnd-rows :global(.rnd-roda) {
+		align-items: flex-end;
+	}
+
+	.rnd-rows :global(.rnd-roda-text) {
+		align-self: stretch;
+		min-width: 0;
+	}
+
+	.rnd-rows :global(.rnd-wheel) {
+		flex: none;
+		width: calc(min(40vh, 76vw) * var(--rnd-fit, 1));
+		aspect-ratio: 1;
+	}
+
+	.rnd-rows :global(.rnd-wheel svg),
+	.rnd-preview :global(.rnd-p-wheel svg) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+
+	:global(.rnd-wheel),
+	:global(.rnd-p-wheel) {
+		--rnd-tint: var(--rnd-soft, currentColor);
+	}
+
+	:global(.rnd-slice) {
+		stroke: currentColor;
+		stroke-width: 1.2;
+	}
+
+	:global(.rnd-slice-0) {
+		fill: color-mix(in srgb, var(--rnd-slice-tint, var(--rnd-tint)) 24%, transparent);
+	}
+
+	:global(.rnd-slice-1) {
+		fill: transparent;
+	}
+
+	:global(.rnd-slice-2) {
+		fill: color-mix(in srgb, var(--rnd-slice-tint, var(--rnd-tint)) 11%, transparent);
+	}
+
+	/* yellow over the Kuis navy mixes to brown; its slices take the white ink instead, the pointer keeps the yellow */
+	.rnd-stage.rnd-tema-kuis :global(.rnd-wheel) {
+		--rnd-slice-tint: currentColor;
+	}
+
+	:global(.rnd-wheel text),
+	:global(.rnd-p-wheel text) {
+		fill: currentColor;
+		font-weight: 600;
+	}
+
+	:global(.rnd-rim) {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 3;
+	}
+
+	:global(.rnd-hub) {
+		fill: var(--rnd-bg, #fff);
+		stroke: currentColor;
+		stroke-width: 2.5;
+	}
+
+	:global(.rnd-pointer) {
+		fill: var(--rnd-tint);
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linejoin: round;
+	}
+
+	/* the bar never gives way to a tall wheel row: the screen overflows instead, and fitRows shrinks the rows */
+	.rnd-stage:has(.rnd-roda) .rnd-bottom {
+		flex-shrink: 0;
+	}
+
+	/* the wheel stays in sight before its turn; only its route and task wait */
+	.rnd-rows :global(.rnd-roda.rnd-wait) {
+		visibility: visible;
+	}
+
+	.rnd-stage.rnd-tema-kuning .rnd-rows :global(.rnd-roda.rnd-wait .rnd-roda-text) {
+		visibility: hidden;
+	}
+
+	.rnd-rows :global(.rnd-roda .rnd-tugas) {
+		margin-top: 0.35em;
+		font-size: calc(min(3vw, 4.6vh) * var(--rnd-fit, 1));
+		font-weight: 600;
+		line-height: 1.2;
+		color: var(--rnd-soft, currentColor);
+	}
+
+	/* a route is longer than most values, so the wheel row sets it a step smaller than the list size says */
+	.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-k .rnd-value) {
+		font-size: calc(min(3vw, 5vh) * var(--rnd-fit, 1));
+	}
+
+	.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-s .rnd-value) {
+		font-size: calc(min(4vw, 6.5vh) * var(--rnd-fit, 1));
+	}
+
+	.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-b .rnd-value) {
+		font-size: calc(min(5.2vw, 8.5vh) * var(--rnd-fit, 1));
+	}
+
+	@media (orientation: landscape) {
+		.rnd-stage:not(.rnd-tata-tengah) .rnd-rows :global(.rnd-roda) {
+			flex-direction: row;
+			align-items: center;
+			gap: 4vw;
+		}
+
+		.rnd-stage.rnd-tata-kanan .rnd-rows :global(.rnd-roda) {
+			flex-direction: row-reverse;
+		}
+
+		.rnd-stage:not(.rnd-tata-tengah) .rnd-rows :global(.rnd-roda-text) {
+			flex: 1;
+			align-self: center;
+		}
+
+		.rnd-stage:not(.rnd-tata-tengah) .rnd-rows :global(.rnd-wheel) {
+			width: calc(min(54vh, 40vw) * var(--rnd-fit, 1));
+		}
+	}
+
+	/* a phone on its side has no room for the wheel above the text in any placement */
+	@media (orientation: landscape) and (max-height: 560px) {
+		.rnd-stage.rnd-tata-tengah .rnd-rows :global(.rnd-roda) {
+			flex-direction: row;
+			justify-content: center;
+			gap: 4vw;
+		}
+
+		.rnd-stage.rnd-tata-tengah .rnd-rows :global(.rnd-roda-text) {
+			flex: 0 1 auto;
+			align-self: center;
+		}
+
+		.rnd-stage .rnd-rows :global(.rnd-wheel) {
+			width: calc(min(58vh, 40vw) * var(--rnd-fit, 1));
+		}
+	}
+
+	@media (orientation: portrait) {
+		.rnd-rows :global(.rnd-wheel) {
+			width: calc(min(36vh, 80vw) * var(--rnd-fit, 1));
+		}
+
+		.rnd-rows :global(.rnd-roda .rnd-tugas) {
+			font-size: calc(min(5.2vw, 2.8vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-k .rnd-value) {
+			font-size: calc(min(5.6vw, 3.2vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-s .rnd-value) {
+			font-size: calc(min(7vw, 4vh) * var(--rnd-fit, 1));
+		}
+
+		.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-b .rnd-value) {
+			font-size: calc(min(8.6vw, 4.8vh) * var(--rnd-fit, 1));
+		}
+	}
+
+	.rnd-preview :global(.rnd-p-roda) {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.35rem;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-roda) {
+		align-items: center;
+	}
+
+	.rnd-preview.rnd-tata-kanan :global(.rnd-p-roda) {
+		align-items: flex-end;
+	}
+
+	.rnd-preview :global(.rnd-p-roda.rnd-size-k .rnd-p-value) {
+		font-size: 0.95rem;
+	}
+
+	.rnd-preview :global(.rnd-p-roda.rnd-size-s .rnd-p-value) {
+		font-size: 1.3rem;
+	}
+
+	.rnd-preview :global(.rnd-p-roda.rnd-size-b .rnd-p-value) {
+		font-size: 1.75rem;
+	}
+
+	.rnd-preview :global(.rnd-p-wheel) {
+		width: 5.5rem;
+		aspect-ratio: 1;
+	}
+
+	.rnd-preview :global(.rnd-p-tugas) {
+		font-size: 0.75rem;
+		font-weight: 600;
+		opacity: 0.75;
+	}
+
+	.rnd-roda-hint {
+		margin-top: 0.5rem;
 	}
 </style>
