@@ -1529,13 +1529,28 @@ const themes = [
 			requestAnimationFrame(frame);
 		});
 
-	const thunk = (value: HTMLElement) =>
-		frames(520, (t) => {
-			const scale = t < 0.45 ? 1.22 - 0.26 * easeOut(t / 0.45) : 0.96 + 0.04 * easeOut((t - 0.45) / 0.55);
+	// the pop peaks at 1.22×, or less where the grown text would pass the screen's edge (a long route beside the globe)
+	const popPeak = (value: HTMLElement) => {
+		const range = document.createRange();
+		range.selectNodeContents(value);
+		const text = range.getBoundingClientRect();
+		const edge = stage.getBoundingClientRect();
+		// the text grows from the value's transform origin: its left edge on kiri, its middle on tengah
+		const pivot = value.getBoundingClientRect().left + parseFloat(getComputedStyle(value).transformOrigin);
+		let peak = 1.22;
+		if (text.right > pivot) peak = Math.min(peak, (edge.right - 4 - pivot) / (text.right - pivot));
+		if (text.left < pivot) peak = Math.min(peak, (pivot - edge.left - 4) / (pivot - text.left));
+		return clamp(peak, 1, 1.22);
+	};
+	const thunk = (value: HTMLElement) => {
+		const peak = popPeak(value);
+		return frames(520, (t) => {
+			const scale = t < 0.45 ? peak - (peak - 0.96) * easeOut(t / 0.45) : 0.96 + 0.04 * easeOut((t - 0.45) / 0.55);
 			value.style.transform = t < 1 ? `scale(${scale.toFixed(3)})` : "";
 			// the glow belongs to the Kuning look; on the paper themes it reads as a smudge
 			value.style.textShadow = t < 1 && state.tema === "kuning" ? `0 0 ${(0.4 * (1 - t)).toFixed(3)}em currentColor` : "";
 		});
+	};
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 	// gulir: a strip of options scrolls past one line, eases out, overshoots a little and settles on the result
