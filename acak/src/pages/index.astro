@@ -1042,7 +1042,7 @@ const themes = [
 		rowsEl.querySelectorAll(".rnd-slot").forEach((el) => el.remove());
 		for (const row of rowElements().filter((el) => el.classList.contains("rnd-placed"))) {
 			const slot = row.cloneNode(true) as HTMLElement;
-			slot.className = [...row.classList].filter((c) => c === "rnd-row" || c.startsWith("rnd-size-")).concat("rnd-slot").join(" ");
+			slot.className = [...row.classList].filter((c) => c === "rnd-row" || c === "rnd-roda" || c.startsWith("rnd-size-")).concat("rnd-slot").join(" ");
 			slot.removeAttribute("data-pos");
 			slot.removeAttribute("style");
 			slot.setAttribute("aria-hidden", "true");
