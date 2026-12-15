@@ -163,6 +163,7 @@ const themes = [
 		</form>
 		<div class="rnd-chipmenu" id="rnd-chipmenu" role="menu" hidden>
 			<button type="button" role="menuitem" data-chip="fix">Jadikan hasil tetap</button>
+			<button type="button" role="menuitem" data-chip="onoff">Matikan</button>
 			<button type="button" role="menuitem" data-chip="edit">Ubah teks</button>
 			<button type="button" role="menuitem" data-chip="del">Hapus</button>
 		</div>
@@ -393,9 +394,9 @@ const themes = [
 					type: "button",
 					class: `rnd-chip${item.on ? "" : " rnd-off"}${fixed ? " rnd-fixed" : ""}`,
 					"data-chip-btn": "",
-					"aria-pressed": String(item.on),
 					"aria-haspopup": "menu",
-					title: "Ketuk: aktif/mati · tahan atau klik kanan: tetap, ubah, hapus · geser: urutan",
+					"aria-label": [item.text || "(kosong)", fixed && "hasil tetap", !item.on && "mati"].filter(Boolean).join(", "),
+					title: "Ketuk atau klik kanan: tetap, matikan, ubah, hapus · geser: urutan",
 				},
 				fixed ? h("span", { class: "rnd-pin", "aria-label": "hasil tetap" }) : "",
 				item.text || "(kosong)",
@@ -468,7 +469,7 @@ const themes = [
 					h("input", { type: "text", "data-f": "new-item", maxlength: "4000", placeholder: "+ Tambah", "aria-label": `Tambah pilihan ke ${name}, lalu Enter` }),
 				),
 			),
-			li === 0 && !bulk ? h("p", { class: "rnd-hint rnd-chip-hint" }, "Ketuk untuk matikan. Tahan untuk hasil tetap, ubah atau hapus.") : "",
+			li === 0 && !bulk ? h("p", { class: "rnd-hint rnd-chip-hint" }, "Ketuk pilihan untuk hasil tetap, matikan, ubah atau hapus.") : "",
 			h("textarea", { class: "rnd-bulk", "data-f": "bulk", rows: "8", spellcheck: "false", hidden: !bulk && "", "aria-label": `Semua pilihan ${name}, satu per baris` }, list.items.map((item) => item.text).join("\n")),
 			bulk ? h("button", { type: "button", class: "rnd-link", "data-act": "bulk" }, "Selesai edit teks") : "",
 		);
@@ -554,6 +555,7 @@ const themes = [
 		const list = state.lists[li];
 		menuFor = { li, ii };
 		(chipMenu.querySelector('[data-chip="fix"]') as HTMLButtonElement).textContent = list.fixed === ii ? "Batalkan hasil tetap" : "Jadikan hasil tetap";
+		(chipMenu.querySelector('[data-chip="onoff"]') as HTMLButtonElement).textContent = list.items[ii].on ? "Matikan" : "Nyalakan";
 		chipMenu.hidden = false;
 		const box = chip.getBoundingClientRect();
 		const width = chipMenu.offsetWidth;
@@ -569,6 +571,9 @@ const themes = [
 		const list = state.lists[li];
 		if (act === "fix") {
 			list.fixed = list.fixed === ii ? -1 : ii;
+			render(`[data-li="${li}"] [data-ii="${ii}"] [data-chip-btn]`);
+		} else if (act === "onoff") {
+			list.items[ii].on = !list.items[ii].on;
 			render(`[data-li="${li}"] [data-ii="${ii}"] [data-chip-btn]`);
 		} else if (act === "edit") {
 			editing = list.items[ii];
@@ -591,8 +596,13 @@ const themes = [
 		}
 	});
 
+	// a press on the chip whose menu is open closes it, and its click must not open it again
+	let closedFor = "";
 	document.addEventListener("pointerdown", (event) => {
-		if (!chipMenu.hidden && !chipMenu.contains(event.target as Node)) closeChipMenu();
+		closedFor = "";
+		if (chipMenu.hidden || chipMenu.contains(event.target as Node)) return;
+		if (menuFor) closedFor = `${menuFor.li}:${menuFor.ii}`;
+		closeChipMenu();
 	});
 
 	const finishEdit = (input: HTMLInputElement, li: number, ii: number) => {
@@ -644,16 +654,16 @@ const themes = [
 		if (!list) return;
 		const chip = target.closest<HTMLElement>("[data-chip-btn]");
 		if (chip) {
-			// a tap that ended a drag or a long press must not also toggle
+			// a tap that ended a drag or a long press, or closed this chip's menu, must not open it again
 			if (chip.dataset.skip) {
 				delete chip.dataset.skip;
 				return;
 			}
-			const item = list.items[ii];
-			item.on = !item.on;
-			chip.classList.toggle("rnd-off", !item.on);
-			chip.setAttribute("aria-pressed", String(item.on));
-			refreshCount(li);
+			if (closedFor === `${li}:${ii}`) {
+				closedFor = "";
+				return;
+			}
+			openChipMenu(chip, li, ii);
 			return;
 		}
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
@@ -783,7 +793,7 @@ const themes = [
 		const { li, ii } = at(chip);
 		const x0 = event.clientX;
 		const y0 = event.clientY;
-		// hold for the menu, move for a drag, otherwise the click toggles the option
+		// hold for the menu, move for a drag, otherwise the click opens the menu
 		const hold = window.setTimeout(() => {
 			cleanup();
 			chip.dataset.skip = "1";
