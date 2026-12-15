@@ -1414,6 +1414,11 @@ const themes = [
 
 	const shuffle = async () => {
 		if (stage.hidden || stage.dataset.state === "shuffling" || stage.dataset.mode === "layout") return;
+		// Safari only lets sound start inside the tap or key press that asked for it
+		if (state.suara) {
+			audio ??= new AudioContext();
+			if (audio.state === "suspended") audio.resume().catch(() => undefined);
+		}
 		const id = ++shuffleId;
 		const elements = rowElements();
 		const finals = shown.map(pickFinal);
