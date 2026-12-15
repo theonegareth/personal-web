@@ -1128,11 +1128,18 @@ const themes = [
 		);
 	};
 
+	// a long route wraps at its arrow, never inside a place name: "Kuala Lumpur" stays on one line
+	const unbroken = (route: string) =>
+		route
+			.split(/\s*→\s*/)
+			.map((place) => place.replace(/ /g, "\u00a0"))
+			.join(" → ");
+
 	// a wheel row shows the route as its value and the study task under it
 	const showValue = (el: HTMLElement, text: string) => {
 		const task = el.querySelector<HTMLElement>(".rnd-tugas");
 		if (!task) return void (valueOf(el).textContent = text);
-		valueOf(el).textContent = routeOf(text).route;
+		valueOf(el).textContent = unbroken(routeOf(text).route);
 		task.textContent = taskOf(text) || "\u00a0";
 	};
 
@@ -1209,6 +1216,7 @@ const themes = [
 			valueOf(el).textContent = marks[state.tunggu] ?? "?";
 			const task = el.querySelector<HTMLElement>(".rnd-tugas");
 			if (task) task.textContent = "\u00a0";
+			el.querySelector(".rnd-slice-win")?.classList.remove("rnd-slice-win");
 			delete el.dataset.value;
 		}
 	};
@@ -1321,21 +1329,22 @@ const themes = [
 
 	let wheelTurn = 0;
 
-	// the wheel turns clockwise a few whole times, eases out and stops with the picked slice under the pointer
+	// the wheel turns clockwise four whole times plus the way to the picked slice, over 1.9× the list's duration (3 s at
+	// normal speed). A cubic ease-out leaves an eighth of the turn for the second half, so the stop builds rather than drags.
 	const spinWheel = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
 		const disc = el.querySelector(".rnd-disc") as SVGGElement;
 		const step = 360 / slices.length;
 		const target = -(slices.indexOf(index) + 0.5) * step + (Math.random() - 0.5) * step * 0.6;
 		const still = reducedMotion.matches;
 		const from = wheelTurn;
-		const to = target + 360 * Math.ceil((from + 360 * (still ? 0 : 3 + Math.round(duration / 700)) - target) / 360);
+		const to = target + 360 * Math.ceil((from + 360 * (still ? 0 : 4) - target) / 360);
 		// the route keeps its waiting mark while the wheel turns
 		el.classList.remove("rnd-landed", "rnd-settled");
 		el.classList.add("rnd-spinning");
 		let passed = Math.floor(from / step);
 		await frames(still ? 1 : duration * 1.9, (t) => {
 			if (id !== shuffleId) return;
-			const turn = from + (to - from) * (1 - (1 - t) ** 4);
+			const turn = from + (to - from) * easeOut(t);
 			disc.setAttribute("transform", `rotate(${turn.toFixed(2)})`);
 			wheelTurn = turn;
 			if (Math.floor(turn / step) !== passed) {
@@ -1351,9 +1360,18 @@ const themes = [
 		showProgress();
 		el.classList.remove("rnd-wait", "rnd-spinning");
 		el.classList.add("rnd-settled");
+		disc.querySelectorAll(".rnd-slice")[slices.indexOf(index)].classList.add("rnd-slice-win");
 		ding();
 		thunk(valueOf(el));
+		if (!still) bouncePointer(el.querySelector(".rnd-pointer") as SVGPathElement);
 	};
+
+	// the pointer hops twice with the landing pop: up 7, back, up 2.5, back
+	const bouncePointer = (pointer: SVGPathElement) =>
+		frames(520, (t) => {
+			const hop = t < 0.6 ? 7 * Math.sin((Math.PI * t) / 0.6) : 2.5 * Math.sin((Math.PI * (t - 0.6)) / 0.4);
+			pointer.setAttribute("transform", t < 1 ? `translate(0 ${(-hop).toFixed(2)})` : "");
+		});
 
 	const confetti = () => {
 		if (reducedMotion.matches) return;
@@ -3882,7 +3900,7 @@ const themes = [
 
 	.rnd-rows :global(.rnd-wheel) {
 		flex: none;
-		width: calc(min(40vh, 76vw) * var(--rnd-fit, 1));
+		width: calc(min(48vh, 76vw) * var(--rnd-fit, 1));
 		aspect-ratio: 1;
 	}
 
@@ -3910,6 +3928,15 @@ const themes = [
 
 	:global(.rnd-slice-1) {
 		fill: transparent;
+	}
+
+	/* the landed slice fills with the pointer's colour and its name turns to the background colour, so it reads on any theme */
+	:global(.rnd-slice.rnd-slice-win) {
+		fill: color-mix(in srgb, var(--rnd-tint) 78%, transparent);
+	}
+
+	:global(.rnd-slice-win + text) {
+		fill: var(--rnd-bg, #fff);
 	}
 
 	:global(.rnd-slice-2) {
@@ -3960,12 +3987,19 @@ const themes = [
 		visibility: hidden;
 	}
 
+	/* the accent darkened with the ink, so the study time holds up when a phone films the screen */
 	.rnd-rows :global(.rnd-roda .rnd-tugas) {
 		margin-top: 0.35em;
-		font-size: calc(min(3vw, 4.6vh) * var(--rnd-fit, 1));
-		font-weight: 600;
+		font-size: calc(min(3.4vw, 5.2vh) * var(--rnd-fit, 1));
+		font-weight: 700;
 		line-height: 1.2;
-		color: var(--rnd-soft, currentColor);
+		text-wrap: balance;
+		color: color-mix(in srgb, var(--rnd-soft, currentColor) 60%, currentColor);
+	}
+
+	/* a justified route would spread its words apart; it sits flush left instead, as a one-line row does */
+	.rnd-stage.rnd-tata-rata .rnd-rows :global(.rnd-roda .rnd-value) {
+		text-align: left;
 	}
 
 	/* a route is longer than most values, so the wheel row sets it a step smaller than the list size says */
@@ -4022,11 +4056,11 @@ const themes = [
 
 	@media (orientation: portrait) {
 		.rnd-rows :global(.rnd-wheel) {
-			width: calc(min(36vh, 80vw) * var(--rnd-fit, 1));
+			width: calc(min(40vh, 84vw) * var(--rnd-fit, 1));
 		}
 
 		.rnd-rows :global(.rnd-roda .rnd-tugas) {
-			font-size: calc(min(5.2vw, 2.8vh) * var(--rnd-fit, 1));
+			font-size: calc(min(5.8vw, 3.1vh) * var(--rnd-fit, 1));
 		}
 
 		.rnd-stage .rnd-rows :global(.rnd-roda.rnd-size-k .rnd-value) {
