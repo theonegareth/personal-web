@@ -1321,7 +1321,9 @@ const themes = [
 					label.textContent = name;
 					const half = name.length * (label === toLabel ? 3.4 : 2.8);
 					label.setAttribute("x", clamp(spot[0], -96 + half, 96 - half).toFixed(1));
-					label.setAttribute("y", (spot[1] < -80 ? spot[1] + 16 : spot[1] - 9).toFixed(1));
+					const other = (label === toLabel ? f?.from : f?.to) ?? place;
+					const below = spot[1] < -80 || (spot[1] < 80 && at(other, v, scale)[1] < spot[1] - 4);
+					label.setAttribute("y", (below ? spot[1] + 16 : spot[1] - 9).toFixed(1));
 				}
 				plane.setAttribute("visibility", tip && f && f.progress < 1 ? "visible" : "hidden");
 				if (tip) plane.setAttribute("transform", `translate(${tip[0].toFixed(1)} ${tip[1].toFixed(1)}) rotate(${((heading * 180) / Math.PI + 90).toFixed(1)}) scale(0.62) translate(-12 -12)`);
@@ -1685,11 +1687,13 @@ const themes = [
 		const globe = el.querySelector(".rnd-globe-svg") as SVGSVGElement | null;
 		if (!wheel || !globe) return;
 		el.dataset.globe = shown >= 1 ? "shown" : shown <= 0 ? "hidden" : "turning";
-		wheel.style.opacity = (1 - shown).toFixed(3);
-		wheel.style.transform = `scale(${(1 - 0.3 * shown).toFixed(3)}) rotate(${(-25 * shown).toFixed(1)}deg)`;
+		// the wheel's names go first, then the slices give way to the dots inside the same rim
+		const names = clamp(1 - shown / 0.3, 0, 1);
+		const dots = clamp((shown - 0.3) / 0.7, 0, 1);
+		wheel.querySelectorAll<SVGTextElement>("text").forEach((text) => (text.style.opacity = names < 1 ? names.toFixed(3) : ""));
+		wheel.style.opacity = (1 - dots).toFixed(3);
 		wheel.style.visibility = shown >= 1 ? "hidden" : "";
-		globe.style.opacity = shown.toFixed(3);
-		globe.style.transform = `scale(${(0.7 + 0.3 * shown).toFixed(3)})`;
+		globe.style.opacity = dots.toFixed(3);
 		globe.style.visibility = shown <= 0 ? "hidden" : "";
 	};
 	const swap = (el: HTMLElement, from: number, to: number, ms: number, id: number) =>
@@ -1705,8 +1709,10 @@ const themes = [
 		el.classList.add("rnd-spinning");
 		if (el.dataset.globe !== "hidden") await swap(el, 1, 0, 320, id);
 		if (id !== shuffleId || !(await turnWheel(el, slices, index, duration, id))) return;
+		valueOf(el).textContent = unbroken(routeOf(final).route);
+		el.classList.remove("rnd-wait");
 		if (!still) await sleep(380);
-		await swap(el, 0, 1, 520, id);
+		await swap(el, 0, 1, 620, id);
 		if (id !== shuffleId) return;
 		const from = globe.view;
 		const target = viewFor(final) ?? { lat: (Math.random() - 0.5) * 0.8, lon: Math.random() * 2 * Math.PI };
@@ -1773,8 +1779,9 @@ const themes = [
 
 	// the boarding pass for the landed route: the airports and their cities, the flight's distance and time, the study
 	// time as the mission, every other list as a field, and the affiliate code on the stub. Seat, gate and flight number
-	// are drawn fresh for each spin.
+	// are drawn once for each spin, so the pass reads the same each time it opens.
 	let passFinals: string[] = [];
+	let passTicket: { now: Date; seat: string; gate: string; flight: string } | undefined;
 	const planeIcon = () =>
 		svg(
 			"svg",
@@ -1807,13 +1814,16 @@ const themes = [
 				h("small", {}, place?.country ?? "\u00a0"),
 			);
 		const km = from && to ? Math.round(Math.acos(clamp(vectorOf(from).reduce((sum, n, k) => sum + n * vectorOf(to)[k], 0), -1, 1)) * 6371) : 0;
-		const now = new Date();
+		passTicket ??= {
+			now: new Date(),
+			seat: `${1 + randomInt(38)}${"ABCDEF"[randomInt(6)]}`,
+			gate: `${"ABCDE"[randomInt(5)]}${1 + randomInt(24)}`,
+			flight: `BLJ ${100 + randomInt(900)}`,
+		};
+		const { now, seat, gate, flight } = passTicket;
 		const boarding = new Date(Math.ceil((now.getTime() + 20 * 60000) / 300000) * 300000);
-		const seat = `${1 + randomInt(38)}${"ABCDEF"[randomInt(6)]}`;
-		const gate = `${"ABCDE"[randomInt(5)]}${1 + randomInt(24)}`;
-		const flight = `BLJ ${100 + randomInt(900)}`;
 		const field = (label: string, value: string) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
-		const others = shown.slice(1).map((row, i) => field(row.list.label || `Daftar ${i + 2}`, passFinals[i + 1] ?? ""));
+		const [subject, ...others] = shown.slice(1).map((row, i) => [row.list.label || `Daftar ${i + 2}`, passFinals[i + 1] ?? ""] as const);
 		passEl.replaceChildren(
 			h(
 				"div",
@@ -1834,8 +1844,14 @@ const themes = [
 						field("Waktu terbang", minutes ? spoken(minutes) : "—"),
 						...(km ? [field("Jarak", `${km.toLocaleString("id-ID")} km`)] : []),
 					),
-					h("p", { class: "rnd-pass-mission" }, taskOf(final) || "Belajar sepanjang penerbangan"),
-					others.length ? h("dl", { class: "rnd-pass-fields rnd-pass-lists" }, ...others) : "",
+					// the second list (the subject) shares the mission's block, as large as the study time
+					h(
+						"div",
+						{ class: "rnd-pass-mission" },
+						h("p", {}, taskOf(final) || "Belajar sepanjang penerbangan"),
+						subject ? h("p", { class: "rnd-pass-subject" }, h("small", {}, subject[0]), subject[1]) : "",
+					),
+					others.length ? h("dl", { class: "rnd-pass-fields rnd-pass-lists" }, ...others.map(([label, value]) => field(label, value))) : "",
 				),
 				h(
 					"div",
@@ -1982,6 +1998,7 @@ const themes = [
 		cardLink.hidden = !link;
 		if (link) cardLink.href = link;
 		passFinals = spin >= 0 ? finals : [];
+		passTicket = undefined;
 		passOpen.hidden = !passFinals.length;
 		stage.dataset.state = "done";
 		actions.hidden = false;
@@ -4757,6 +4774,27 @@ const themes = [
 		font-size: clamp(1.1rem, 2.4vw, 1.8rem);
 		font-weight: 900;
 		text-wrap: balance;
+	}
+
+	.rnd-pass :global(.rnd-pass-mission p) {
+		margin: 0;
+	}
+
+	.rnd-pass :global(.rnd-pass-subject) {
+		margin-top: 0.45rem !important;
+		padding-top: 0.45rem;
+		border-top: 1px solid color-mix(in srgb, var(--rnd-pass-band) 25%, transparent);
+		color: #1a1a1a;
+	}
+
+	.rnd-pass :global(.rnd-pass-subject small) {
+		display: block;
+		margin-bottom: 0.1rem;
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: #6b6b6b;
 	}
 
 	.rnd-pass :global(.rnd-pass-stub) {
