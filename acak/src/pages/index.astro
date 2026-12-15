@@ -106,11 +106,11 @@ const themes = [
 							<span>Garis antar baris</span>
 							<input type="checkbox" name="garis" value="1" class="rnd-switch" />
 						</label>
-						<fieldset class="rnd-seg-field">
+						<fieldset class="rnd-seg-field" id="rnd-tunggu-field">
 							<legend class="rnd-caps">Sebelum diacak</legend>
 							<div class="rnd-seg">
-								<label title="Tanda tanya"><input type="radio" name="tunggu" value="tanya" /><span>?</span></label>
-								<label title="Titik-titik"><input type="radio" name="tunggu" value="titik" /><span>…</span></label>
+								<label title="Tanda tanya"><input type="radio" name="tunggu" value="tanya" aria-label="Tanda tanya" /><span>?</span></label>
+								<label title="Titik-titik"><input type="radio" name="tunggu" value="titik" aria-label="Titik-titik" /><span>…</span></label>
 								<label><input type="radio" name="tunggu" value="kosong" checked /><span>Kosong</span></label>
 							</div>
 						</fieldset>
@@ -719,10 +719,9 @@ const themes = [
 				delete chip.dataset.skip;
 				return;
 			}
-			if (closedFor === `${li}:${ii}`) {
-				closedFor = "";
-				return;
-			}
+			const closedHere = closedFor === `${li}:${ii}`;
+			closedFor = "";
+			if (closedHere) return;
 			openChipMenu(chip, li, ii);
 			return;
 		}
@@ -930,7 +929,7 @@ const themes = [
 		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
 		state.bentuk = pick(params.get("bentuk"), bentuks, "baris");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
-		state.garis = params.has("garis") ? params.get("garis") === "1" : garisDefault(state.tata);
+		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
 		state.suara = params.get("suara") === "1";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
@@ -991,6 +990,8 @@ const themes = [
 		sample.hidden = !state.kode;
 		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
 		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning";
+		// Kuning hides the rows still to come while they land one by one, so there is no mark to choose
+		(document.getElementById("rnd-tunggu-field") as HTMLFieldSetElement).hidden = state.tema === "kuning" && state.mode === "urut";
 		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk !== "roda";
 		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), state.bentuk === "roda" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")]
 			.filter(Boolean)
@@ -2522,7 +2523,8 @@ const themes = [
 		outline-offset: 2px;
 	}
 
-	.rnd-toggle-row[hidden] {
+	.rnd-toggle-row[hidden],
+	.rnd-seg-field[hidden] {
 		display: none;
 	}
 
