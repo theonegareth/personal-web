@@ -11,7 +11,7 @@ const themes = [
 	{ value: "catatan", label: "Catatan", note: "bawaan", soon: false },
 	{ value: "kuning", label: "Kuning", note: "", soon: false },
 	{ value: "kuis", label: "Kuis", note: "", soon: false },
-	{ value: "pelajarin", label: "pelajarin", note: "segera", soon: true },
+	{ value: "pelajarin", label: "pelajarin", note: "", soon: false },
 ];
 ---
 
@@ -169,6 +169,7 @@ const themes = [
 	</div>
 
 	<div id="rnd-stage" class="rnd-stage rnd-bg-kuning" hidden lang="id" data-state="idle" tabindex="-1">
+		<img class="rnd-brand" src="/brand/pelajarin.png" alt="pelajarin.ai" width="904" height="172" />
 		<div class="rnd-head">
 			<p class="rnd-title" id="rnd-title" data-pos="title"></p>
 			<span class="rnd-progress" id="rnd-progress"></span>
@@ -215,7 +216,8 @@ const themes = [
 	};
 	const speeds: Record<string, string> = { "": "Ikut umum", cepat: "Cepat", normal: "Normal", lambat: "Lambat" };
 	const warnas = ["kuning", "hitam", "putih"];
-	const temas = ["catatan", "kuning", "kuis"];
+	const temas = ["catatan", "kuning", "kuis", "pelajarin"];
+	const brandSrc = "/brand/pelajarin.png";
 	const tatas = ["kiri", "tengah", "kanan", "rata"];
 	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
@@ -894,6 +896,7 @@ const themes = [
 			.filter(({ list, pool }) => list.on && pool.length > 0);
 		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
 		previewEl.replaceChildren(
+			state.tema === "pelajarin" ? h("img", { class: "rnd-p-brand", src: brandSrc, alt: "" }) : "",
 			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, `${rows.length} dari ${rows.length}`)),
 			h(
 				"div",
@@ -1499,6 +1502,20 @@ const themes = [
 		font-family: "Inter";
 		src: url("/fonts/inter-latin-var.woff2") format("woff2");
 		font-weight: 100 900;
+		font-display: swap;
+	}
+
+	@font-face {
+		font-family: "Poppins";
+		src: url("/fonts/poppins-latin-600.woff2") format("woff2");
+		font-weight: 600;
+		font-display: swap;
+	}
+
+	@font-face {
+		font-family: "Poppins";
+		src: url("/fonts/poppins-latin-700.woff2") format("woff2");
+		font-weight: 700;
 		font-display: swap;
 	}
 
@@ -2139,9 +2156,21 @@ const themes = [
 	}
 
 	.rnd-theme-pelajarin .rnd-theme-face {
-		border-color: #e3ecfb;
-		background: #f1f6fe;
-		color: #1a3a8f;
+		border-color: #fde0c8;
+		background: linear-gradient(180deg, #fff 45%, #fff3eb 100%);
+		color: #1a1a2e;
+		font-family: Poppins, Inter, system-ui, sans-serif;
+		letter-spacing: -0.02em;
+	}
+
+	.rnd-theme-pelajarin .rnd-theme-face b,
+	.rnd-theme-pelajarin .rnd-theme-face i {
+		font-weight: 700;
+	}
+
+	.rnd-theme-pelajarin .rnd-theme-face i {
+		color: #f76703;
+		opacity: 1;
 	}
 
 	.rnd-theme:has(input:checked) .rnd-theme-face {
@@ -2521,6 +2550,47 @@ const themes = [
 	.rnd-preview.rnd-tema-kuis {
 		--rnd-bg: #17143f;
 		--rnd-fg: #fff;
+	}
+
+	.rnd-preview.rnd-tema-pelajarin {
+		--rnd-fg: #1a1a2e;
+		background: linear-gradient(180deg, #fff 55%, #fff3eb 100%);
+		font-family: Poppins, Inter, system-ui, sans-serif;
+	}
+
+	.rnd-preview.rnd-tema-pelajarin :global(.rnd-p-title) {
+		font-weight: 600;
+	}
+
+	.rnd-preview.rnd-tema-pelajarin :global(.rnd-p-value) {
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+
+	.rnd-preview.rnd-tema-pelajarin :global(.rnd-p-label),
+	.rnd-preview.rnd-tema-pelajarin :global(.rnd-p-count),
+	.rnd-preview.rnd-tema-pelajarin :global(.rnd-p-kode span) {
+		color: #f76703;
+		opacity: 1;
+	}
+
+	.rnd-preview.rnd-tema-pelajarin.rnd-garis :global(.rnd-p-head) {
+		border-bottom-color: #f76703;
+	}
+
+	.rnd-preview :global(.rnd-p-brand) {
+		align-self: flex-start;
+		width: auto;
+		height: 0.8rem;
+		margin-bottom: 0.55rem;
+	}
+
+	.rnd-preview.rnd-tata-tengah :global(.rnd-p-brand) {
+		align-self: center;
+	}
+
+	.rnd-preview.rnd-tata-kanan :global(.rnd-p-brand) {
+		align-self: flex-end;
 	}
 
 	.rnd-preview.rnd-tema-kuis :global(.rnd-p-label) {
@@ -3168,7 +3238,7 @@ const themes = [
 	}
 
 	/* Catatan and Kuis: the new screens. Kuning is the original look above, left as it was */
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) {
 		--rnd-bg: #fff;
 		--rnd-fg: #111;
 		--rnd-rule: #ececec;
@@ -3183,6 +3253,38 @@ const themes = [
 		text-align: left;
 	}
 
+	/* pelajarin: the brand's orange and ink on white warming to cream, Poppins, the lockup above the title */
+	.rnd-stage.rnd-tema-pelajarin {
+		--rnd-bg: #fff;
+		--rnd-fg: #1a1a2e;
+		--rnd-rule: #fde3cf;
+		--rnd-soft: #f76703;
+		--rnd-wait: #fcd8bb;
+		background: linear-gradient(180deg, #fff 55%, #fff3eb 100%);
+		font-family: Poppins, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	}
+
+	.rnd-brand {
+		display: none;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-brand {
+		display: block;
+		flex: none;
+		align-self: flex-start;
+		width: auto;
+		height: max(min(2.4vw, 4vh), 1.25rem);
+		margin-bottom: 2.4vh;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin.rnd-tata-tengah .rnd-brand {
+		align-self: center;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin.rnd-tata-kanan .rnd-brand {
+		align-self: flex-end;
+	}
+
 	.rnd-stage.rnd-tema-kuis {
 		--rnd-bg: #17143f;
 		--rnd-fg: #fff;
@@ -3192,18 +3294,18 @@ const themes = [
 		background: radial-gradient(120% 90% at 50% 35%, #26217a 0%, #17143f 60%, #0e0c2a 100%);
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-head {
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 1.5rem;
 		padding-bottom: 1.4vh;
 	}
 
-	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-head {
 		border-bottom: 2px solid currentColor;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-title {
 		padding: 0;
 		border: 0;
 		border-radius: 0;
@@ -3215,7 +3317,7 @@ const themes = [
 		text-align: left;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-progress {
 		display: block;
 		flex: none;
 		font-size: max(min(0.85vw, 1.4vh), 0.65rem);
@@ -3225,25 +3327,25 @@ const themes = [
 		opacity: 0.6;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows {
 		align-items: stretch;
 		gap: 0;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-row) {
 		padding: calc(1.1vh * var(--rnd-fit, 1)) 0;
 	}
 
-	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row:not(:last-child, .rnd-placed)) {
+	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-row:not(:last-child, .rnd-placed)) {
 		border-bottom: 1px solid var(--rnd-rule);
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row.rnd-placed) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-row.rnd-placed) {
 		padding: 0;
 		border: 0;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-label) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-label) {
 		font-size: calc(min(2.5vw, 4vh) * var(--rnd-fit, 1));
 		font-weight: 700;
 		line-height: 1.2;
@@ -3252,36 +3354,36 @@ const themes = [
 		opacity: 1;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-value) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-value) {
 		font-weight: 900;
 		line-height: 1.15;
 		letter-spacing: -0.045em;
 		text-wrap: pretty;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-k .rnd-value) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-k .rnd-value) {
 		font-size: calc(min(3.6vw, 5.6vh) * var(--rnd-fit, 1));
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-s .rnd-value) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-s .rnd-value) {
 		font-size: calc(min(5.3vw, 8.5vh) * var(--rnd-fit, 1));
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-b .rnd-value) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-b .rnd-value) {
 		font-size: calc(min(8vw, 12.5vh) * var(--rnd-fit, 1));
 		letter-spacing: -0.05em;
 	}
 
 	/* rows still to come show a pale question mark, so the screen keeps its shape while it rolls */
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-wait) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-wait) {
 		visibility: visible;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-wait .rnd-value) {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-wait .rnd-value) {
 		color: var(--rnd-wait);
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-bottom {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: end;
@@ -3290,13 +3392,13 @@ const themes = [
 		padding-top: 1.6vh;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue,
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions {
 		grid-area: 1 / 1;
 		justify-content: flex-start;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue {
 		padding: 0;
 		background: none;
 		font-size: max(min(0.95vw, 1.6vh), 0.75rem);
@@ -3304,15 +3406,15 @@ const themes = [
 		opacity: 0.55;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions button,
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions a {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions button,
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions a {
 		padding: 0.45rem 1rem;
 		border-width: 1.5px;
 		font-size: 0.875rem;
 		font-weight: 600;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode {
 		display: block;
 		grid-area: 1 / 2;
 		margin: 0;
@@ -3326,7 +3428,7 @@ const themes = [
 		white-space: nowrap;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode span {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode span {
 		margin-right: 0.1em;
 		font-family: Caveat, cursive;
 		font-size: 1.15em;
@@ -3335,12 +3437,39 @@ const themes = [
 		text-transform: lowercase;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode strong {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode strong {
 		letter-spacing: 0.01em;
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode[hidden] {
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode[hidden] {
 		display: none;
+	}
+
+	/* pelajarin type and accents, after the shared base they refine */
+	.rnd-stage.rnd-tema-pelajarin .rnd-title {
+		font-weight: 600;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-progress {
+		color: #f76703;
+		opacity: 1;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin.rnd-garis .rnd-head {
+		border-bottom-color: #f76703;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-rows :global(.rnd-value) {
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-rows :global(.rnd-label) {
+		font-weight: 600;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-kode span {
+		color: #f76703;
 	}
 
 	/* after the Catatan and Kuis base, so the placement wins over its left alignment */
@@ -3364,53 +3493,53 @@ const themes = [
 	}
 
 	/* kanan mirrors kiri: the title on the right, the progress and the code on the left */
-	.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+	.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-head {
 		flex-direction: row-reverse;
 	}
 
-	.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+	.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-title {
 		text-align: right;
 	}
 
-	.rnd-stage.rnd-tata-rata:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+	.rnd-stage.rnd-tata-rata:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-title {
 		text-align: justify;
 	}
 
 	@media (orientation: landscape) {
-		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-bottom {
 			grid-template-columns: auto minmax(0, 1fr);
 		}
 
-		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode {
 			grid-area: 1 / 1;
 		}
 
-		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
-		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue,
+		.rnd-stage.rnd-tata-kanan:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions {
 			grid-area: 1 / 2;
 			justify-content: flex-end;
 		}
 	}
 
 	/* tengah: the centred placement, the code above the cue */
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) {
 		text-align: center;
 	}
 
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-head {
 		justify-content: center;
 	}
 
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-progress {
 		display: none;
 	}
 
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-title {
 		text-align: center;
 	}
 
 	/* the code sits in a fixed first row, so the cue and the buttons can swap beneath it without moving it */
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-bottom {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto 2.9rem;
 		justify-items: center;
@@ -3418,47 +3547,47 @@ const themes = [
 		gap: 0.5rem;
 	}
 
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode {
 		grid-area: 1 / 1;
 	}
 
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue,
+	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions {
 		grid-area: 2 / 1;
 		justify-content: center;
 	}
 
 	@media (orientation: portrait) {
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) {
 			padding: max(3vh, 1.25rem) 1.25rem max(2.4vh, 1rem);
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-title {
 			font-size: min(3.8vw, 2vh);
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-progress {
 			font-size: min(3vw, 1.5vh);
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-label) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-label) {
 			font-size: calc(min(5.6vw, 2.8vh) * var(--rnd-fit, 1));
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-k .rnd-value) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-k .rnd-value) {
 			font-size: calc(min(6.5vw, 3.8vh) * var(--rnd-fit, 1));
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-s .rnd-value) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-s .rnd-value) {
 			font-size: calc(min(8.5vw, 5vh) * var(--rnd-fit, 1));
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-size-b .rnd-value) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-rows :global(.rnd-size-b .rnd-value) {
 			font-size: calc(min(12vw, 7vh) * var(--rnd-fit, 1));
 		}
 
 		/* on a phone the buttons can take two lines, so their row is sized for two, in any placement */
-		.rnd-stage:is(.rnd-tata-kiri, .rnd-tata-tengah, .rnd-tata-kanan, .rnd-tata-rata):is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-bottom {
+		.rnd-stage:is(.rnd-tata-kiri, .rnd-tata-tengah, .rnd-tata-kanan, .rnd-tata-rata):is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-bottom {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: auto 5.4rem;
 			justify-items: center;
@@ -3466,24 +3595,24 @@ const themes = [
 			gap: 0.6rem;
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-kode {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-kode {
 			grid-area: 1 / 1;
 			font-size: min(5vw, 2.6vh);
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue,
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue,
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions {
 			grid-area: 2 / 1;
 			justify-content: center;
 			text-align: center;
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-cue {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-cue {
 			font-size: min(3.4vw, 1.7vh);
 		}
 
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions button,
-		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-actions a {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions button,
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-actions a {
 			padding: 0.4rem 0.8rem;
 			font-size: 0.8rem;
 		}
