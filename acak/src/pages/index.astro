@@ -1437,17 +1437,27 @@ const themes = [
 	};
 
 	// measured with each row holding its longest option and with the hint and buttons shown, so nothing jumps later
+	let fitLate = false;
 	const fitRows = () => {
+		// a spin changes the rows' text every frame: the fit holds until it is over, then catches up
+		fitLate = stage.dataset.state === "shuffling";
+		if (fitLate) return;
 		stage.style.removeProperty("--rnd-fit");
-		if (stage.hidden || stage.dataset.state === "shuffling") return;
+		if (stage.hidden) return;
 		const rows = rowElements();
 		const saved = rows.map((el) => [valueOf(el).textContent, el.querySelector(".rnd-tugas")?.textContent ?? ""]);
 		const hidden = [cue.hidden, actions.hidden];
 		cue.hidden = false;
 		actions.hidden = false;
+		const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length ? b : a), "");
 		rows.forEach((el, i) => {
 			const { list, pool } = shown[i];
-			showValue(el, pool.map((j) => expand(list.items[j].text)).reduce((a, b) => (b.length > a.length ? b : a), ""));
+			const texts = pool.map((j) => expand(list.items[j].text));
+			const task = el.querySelector<HTMLElement>(".rnd-tugas");
+			if (!task) return void showValue(el, longest(texts));
+			// a route row is as tall as its longest route over its longest study time, which may come from different routes
+			valueOf(el).textContent = unbroken(longest(texts.map((text) => routeOf(text).route)));
+			task.textContent = longest(texts.map(taskOf)) || "\u00a0";
 		});
 		for (let fit = 1; fit > 0.5 && stage.scrollHeight > stage.clientHeight + 1; ) {
 			fit -= 0.05;
@@ -1460,6 +1470,22 @@ const themes = [
 		});
 		[cue.hidden, actions.hidden] = hidden;
 	};
+	// a link that opens the screen straight away fits it before the web fonts arrive, and the real faces are wider (the
+	// study time wraps to a second line). fonts.ready can't be trusted for this (Camoufox, a Firefox build, resolves it
+	// before the faces arrive), so a hidden line in each face changes width when that face arrives, and the screen fits again
+	let refit = 0;
+	const fitWatch = new ResizeObserver(() => {
+		cancelAnimationFrame(refit);
+		refit = requestAnimationFrame(fitRows);
+	});
+	const fontProbe = h("div", { class: "rnd-font-probe", "aria-hidden": "true" });
+	for (const font of ["600 16px Poppins, serif", "700 16px Poppins, serif", "400 16px Inter, serif", "700 16px Caveat, serif"]) {
+		const line = h("span", {}, "Belajar selama 14 jam 50 menit");
+		line.style.font = font;
+		fontProbe.append(line);
+		fitWatch.observe(line);
+	}
+	document.body.append(fontProbe);
 
 	const resetRows = () => {
 		for (const el of rowElements()) {
@@ -1959,6 +1985,7 @@ const themes = [
 		passOpen.hidden = !passFinals.length;
 		stage.dataset.state = "done";
 		actions.hidden = false;
+		if (fitLate) fitRows();
 		if (gulir) confetti();
 	};
 
@@ -4535,6 +4562,17 @@ const themes = [
 	}
 
 	/* bumi: the wheel and the globe share one square; the script crossfades them */
+	:global(.rnd-font-probe) {
+		position: fixed;
+		top: 0;
+		left: -9999px;
+		visibility: hidden;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	:global(.rnd-font-probe span) {
+		display: inline-block;
+	}
 	.rnd-rows :global(.rnd-globe) {
 		position: relative;
 	}
