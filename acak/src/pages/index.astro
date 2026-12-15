@@ -257,12 +257,14 @@ const themes = [
 	const cleanKode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
 
 	// a route reads "Jakarta → Singapura · 1j 50m": what follows the last · is the flight time
+	// 1j 50m, 1 jam 50 menit, 1h 50m, 110m, 90 min, 1:50, 1j50, 1,5 jam, 1.5 jam
 	const parseMinutes = (text: string) => {
-		const clock = text.match(/^(\d{1,2}):(\d{2})$/);
+		const time = text.toLowerCase().replace(/(\d),(\d)/, "$1.$2");
+		const clock = time.match(/^(\d{1,2})(?::|\s*j\s*)(\d{2})$/);
 		if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
-		const hours = text.match(/(\d{1,2})\s*(?:jam|j|h)(?![a-z])/i);
-		const minutes = text.match(/(\d{1,3})\s*(?:menit|m)(?![a-z])/i);
-		return hours || minutes ? Number(hours?.[1] ?? 0) * 60 + Number(minutes?.[1] ?? 0) : 0;
+		const hours = time.match(/(\d{1,2}(?:\.\d+)?)\s*(?:jam|j|h)(?![a-z])/);
+		const minutes = time.match(/(\d{1,3})\s*(?:menit|min|m)(?![a-z])/);
+		return hours || minutes ? Math.round(Number(hours?.[1] ?? 0) * 60) + Number(minutes?.[1] ?? 0) : 0;
 	};
 	const routeOf = (text: string) => {
 		const at = text.lastIndexOf("·");
@@ -976,10 +978,11 @@ const themes = [
 					const roda = i === 0 && state.bentuk === "roda";
 					const el = h("div", { class: `rnd-p-row rnd-size-${row.list.size}${roda ? " rnd-p-roda" : ""}` });
 					el.style.color = textColours[row.list.colour]?.value ?? "";
+					const sample = sampleOf(row);
 					if (roda) el.append(h("span", { class: "rnd-p-wheel" }, buildWheel(wheelSlices(row).map((j) => row.list.items[j].text))));
 					if (row.list.label) el.append(h("span", { class: "rnd-p-label" }, row.list.label));
-					el.append(h("span", { class: "rnd-p-value" }, roda ? routeOf(sampleOf(row)).route : sampleOf(row)));
-					if (roda && taskOf(sampleOf(row))) el.append(h("span", { class: "rnd-p-tugas" }, taskOf(sampleOf(row))));
+					el.append(h("span", { class: "rnd-p-value" }, roda ? routeOf(sample).route : sample));
+					if (roda && taskOf(sample)) el.append(h("span", { class: "rnd-p-tugas" }, taskOf(sample)));
 					return el;
 				}),
 			),
