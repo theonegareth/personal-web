@@ -85,10 +85,22 @@ const themes = [
 						<fieldset class="rnd-seg-field rnd-seg-wide">
 							<legend class="rnd-caps">Tata letak</legend>
 							<div class="rnd-seg">
-								<label><input type="radio" name="tata" value="kiri" checked /><span>Kiri</span></label>
-								<label><input type="radio" name="tata" value="tengah" /><span>Tengah</span></label>
+								<label><input type="radio" name="tata" value="kiri" /><span>Kiri</span></label>
+								<label><input type="radio" name="tata" value="tengah" checked /><span>Tengah</span></label>
 								<label><input type="radio" name="tata" value="kanan" /><span>Kanan</span></label>
 								<label><input type="radio" name="tata" value="rata" /><span>Rata kiri-kanan</span></label>
+							</div>
+						</fieldset>
+						<label class="rnd-toggle-row" id="rnd-garis-row">
+							<span>Garis antar baris</span>
+							<input type="checkbox" name="garis" value="1" class="rnd-switch" />
+						</label>
+						<fieldset class="rnd-seg-field">
+							<legend class="rnd-caps">Sebelum diacak</legend>
+							<div class="rnd-seg">
+								<label title="Tanda tanya"><input type="radio" name="tunggu" value="tanya" checked /><span>?</span></label>
+								<label title="Titik-titik"><input type="radio" name="tunggu" value="titik" /><span>…</span></label>
+								<label><input type="radio" name="tunggu" value="kosong" /><span>Kosong</span></label>
 							</div>
 						</fieldset>
 						<fieldset class="rnd-seg-field">
@@ -184,7 +196,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; tata: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -205,11 +217,15 @@ const themes = [
 	const warnas = ["kuning", "hitam", "putih"];
 	const temas = ["catatan", "kuning", "kuis"];
 	const tatas = ["kiri", "tengah", "kanan", "rata"];
-	// Kuning was always centred, so its links leave tata out when centred
+	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
+	// links made before garis= had lines in every placement but tengah
+	const garisDefault = (tata: string) => tata !== "tengah";
+	// what a row shows before it rolls; a no-break space keeps an empty row its height
+	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "tata", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -271,7 +287,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", tata: "kiri", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", tata: "tengah", garis: false, tunggu: "tanya", warna: "kuning", gaya: "gulir", suara: false, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -323,21 +339,17 @@ const themes = [
 
 	const readTop = () => {
 		const data = new FormData(form);
-		const before = { tema: state.tema, tata: state.tata };
 		state.judul = String(data.get("judul") ?? "").trim();
 		state.kode = cleanKode(String(data.get("kode") ?? ""));
 		state.tema = String(data.get("tema") ?? "catatan");
-		state.tata = String(data.get("tata") ?? "kiri");
+		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
+		state.garis = data.get("garis") === "1";
+		state.tunggu = String(data.get("tunggu") ?? "tanya");
 		state.mode = String(data.get("mode") ?? "urut");
 		state.laju = String(data.get("laju") ?? "normal");
 		state.gaya = String(data.get("gaya") ?? "gulir");
-		// a theme switch carries the placement along only when it was the old theme's own default
-		if (state.tema !== before.tema && state.tata === before.tata && state.tata === tataDefault(before.tema)) {
-			state.tata = tataDefault(state.tema);
-			control("tata").value = state.tata;
-		}
 	};
 
 	const writeTop = () => {
@@ -347,6 +359,8 @@ const themes = [
 		const radio = form.querySelector<HTMLInputElement>(`input[name="warna"][value="${state.warna}"]`);
 		if (radio) radio.checked = true;
 		(control("suara") as HTMLInputElement).checked = state.suara;
+		(control("garis") as HTMLInputElement).checked = state.garis;
+		control("tunggu").value = state.tunggu;
 		control("mode").value = state.mode;
 		control("laju").value = state.laju;
 		control("tema").value = state.tema;
@@ -807,6 +821,8 @@ const themes = [
 		if (state.kode) params.set("kode", state.kode);
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.tata !== tataDefault(state.tema)) params.set("tata", state.tata);
+		if (state.garis !== garisDefault(state.tata)) params.set("garis", state.garis ? "1" : "0");
+		if (state.tunggu !== "tanya") params.set("tunggu", state.tunggu);
 		if (linkWarna()) params.set("warna", linkWarna());
 		if (state.suara) params.set("suara", "1");
 		if (state.mode !== "urut") params.set("mode", state.mode);
@@ -840,6 +856,8 @@ const themes = [
 		// links made before themes existed carry only warna, and keep the yellow look they were made with
 		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
+		state.garis = params.has("garis") ? params.get("garis") === "1" : garisDefault(state.tata);
+		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
 		state.suara = params.get("suara") === "1";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
 		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
@@ -874,7 +892,7 @@ const themes = [
 		const rows = state.lists
 			.map((list) => ({ list, pool: list.items.flatMap((item, j) => (item.on && item.text.trim() ? [j] : [])) }))
 			.filter(({ list, pool }) => list.on && pool.length > 0);
-		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${state.tata}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
+		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
 		previewEl.replaceChildren(
 			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, `${rows.length} dari ${rows.length}`)),
 			h(
@@ -894,6 +912,7 @@ const themes = [
 		(sample.querySelector("strong") as HTMLElement).textContent = state.kode;
 		sample.hidden = !state.kode;
 		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
+		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning";
 		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), labelOf("tata"), labelOf("gaya")].join(" · ");
 	}
 
@@ -933,7 +952,22 @@ const themes = [
 		beep(1320, 340, "triangle", 0.1);
 	};
 
-	const rowElements = () => [...rowsEl.children] as HTMLElement[];
+	const rowElements = () => [...rowsEl.children].filter((el) => !el.classList.contains("rnd-slot")) as HTMLElement[];
+
+	// a moved row leaves an empty slot of its size behind, so the rows around it stay where they were
+	const syncSlots = () => {
+		rowsEl.querySelectorAll(".rnd-slot").forEach((el) => el.remove());
+		for (const row of rowElements().filter((el) => el.classList.contains("rnd-placed"))) {
+			const slot = row.cloneNode(true) as HTMLElement;
+			slot.className = [...row.classList].filter((c) => c === "rnd-row" || c.startsWith("rnd-size-")).concat("rnd-slot").join(" ");
+			slot.removeAttribute("data-pos");
+			slot.removeAttribute("style");
+			slot.setAttribute("aria-hidden", "true");
+			const value = slot.querySelector<HTMLElement>(".rnd-value");
+			if (value && !value.textContent?.trim()) value.textContent = "?";
+			row.after(slot);
+		}
+	};
 	const valueOf = (el: HTMLElement) => el.querySelector(".rnd-value") as HTMLElement;
 	const durationOf = (list: List) => durations[list.speed] ?? durations[state.laju] ?? durations.normal;
 
@@ -942,6 +976,7 @@ const themes = [
 		el.style.left = pos ? `${pos.x}%` : "";
 		el.style.top = pos ? `${pos.y}%` : "";
 		el.style.setProperty("--rnd-x", pos ? String(pos.x) : "50");
+		if (el.parentElement === rowsEl) syncSlots();
 	};
 
 	const sampleOf = ({ list, pool }: Shown) => expand((fixedItem(list) ?? list.items[pool[0]]).text);
@@ -952,7 +987,7 @@ const themes = [
 		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
 		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
-		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${state.tata} rnd-bg-${state.warna} rnd-style-${state.gaya}`;
+		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}`;
 		rowsEl.replaceChildren(
 			...shown.map(({ list }) => {
 				const el = h("div", { class: `rnd-row rnd-size-${list.size}`, "data-pos": String(state.lists.indexOf(list)) });
@@ -964,6 +999,7 @@ const themes = [
 			}),
 		);
 		resetRows();
+		syncSlots();
 		stage.dataset.state = "idle";
 		setLayoutMode(false);
 		showProgress();
@@ -1001,7 +1037,7 @@ const themes = [
 			valueOf(el).style.transform = "";
 			valueOf(el).style.textShadow = "";
 			el.classList.toggle("rnd-wait", state.mode === "urut");
-			valueOf(el).textContent = "?";
+			valueOf(el).textContent = marks[state.tunggu] ?? "?";
 			delete el.dataset.value;
 		}
 	};
@@ -2247,6 +2283,10 @@ const themes = [
 		outline-offset: 2px;
 	}
 
+	.rnd-toggle-row[hidden] {
+		display: none;
+	}
+
 	.rnd-toggle-row {
 		display: flex;
 		align-items: center;
@@ -2340,7 +2380,6 @@ const themes = [
 		justify-content: space-between;
 		gap: 1rem;
 		padding-bottom: 0.45rem;
-		border-bottom: 2px solid currentColor;
 		font-size: 0.68rem;
 		font-weight: 700;
 	}
@@ -2365,11 +2404,15 @@ const themes = [
 	.rnd-preview :global(.rnd-p-row) {
 		display: grid;
 		padding: 0.15rem 0;
-		border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 	}
 
-	.rnd-preview :global(.rnd-p-row:last-child) {
-		border-bottom: 0;
+	/* lines are picked with garis=; Kuning never has them */
+	.rnd-preview.rnd-garis:not(.rnd-tema-kuning) :global(.rnd-p-head) {
+		border-bottom: 2px solid currentColor;
+	}
+
+	.rnd-preview.rnd-garis:not(.rnd-tema-kuning) :global(.rnd-p-row:not(:last-child)) {
+		border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 	}
 
 	.rnd-preview :global(.rnd-p-label) {
@@ -2415,11 +2458,6 @@ const themes = [
 		text-transform: lowercase;
 	}
 
-	.rnd-preview.rnd-tata-tengah :global(.rnd-p-head),
-	.rnd-preview.rnd-tema-kuning :global(.rnd-p-head) {
-		border-bottom: 0;
-	}
-
 	.rnd-preview.rnd-tata-tengah :global(.rnd-p-head) {
 		justify-content: center;
 	}
@@ -2427,11 +2465,6 @@ const themes = [
 	.rnd-preview.rnd-tata-tengah :global(.rnd-p-count),
 	.rnd-preview.rnd-tema-kuning :global(.rnd-p-count) {
 		display: none;
-	}
-
-	.rnd-preview.rnd-tata-tengah :global(.rnd-p-row),
-	.rnd-preview.rnd-tema-kuning :global(.rnd-p-row) {
-		border-bottom: 0;
 	}
 
 	.rnd-preview.rnd-tata-tengah :global(.rnd-p-row) {
@@ -2842,6 +2875,10 @@ const themes = [
 		width: 100%;
 	}
 
+	.rnd-stage .rnd-rows :global(.rnd-row.rnd-slot) {
+		visibility: hidden;
+	}
+
 	.rnd-rows :global(p) {
 		margin: 0;
 	}
@@ -3160,6 +3197,9 @@ const themes = [
 		justify-content: space-between;
 		gap: 1.5rem;
 		padding-bottom: 1.4vh;
+	}
+
+	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
 		border-bottom: 2px solid currentColor;
 	}
 
@@ -3192,11 +3232,10 @@ const themes = [
 
 	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row) {
 		padding: calc(1.1vh * var(--rnd-fit, 1)) 0;
-		border-bottom: 1px solid var(--rnd-rule);
 	}
 
-	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row:last-child) {
-		border-bottom: 0;
+	.rnd-stage.rnd-garis:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row:not(:last-child, .rnd-placed)) {
+		border-bottom: 1px solid var(--rnd-rule);
 	}
 
 	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row.rnd-placed) {
@@ -3353,14 +3392,13 @@ const themes = [
 		}
 	}
 
-	/* tengah: the centred placement, no rules, the code above the cue */
+	/* tengah: the centred placement, the code above the cue */
 	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) {
 		text-align: center;
 	}
 
 	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-head {
 		justify-content: center;
-		border-bottom: 0;
 	}
 
 	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-progress {
@@ -3369,10 +3407,6 @@ const themes = [
 
 	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-title {
 		text-align: center;
-	}
-
-	.rnd-stage.rnd-tata-tengah:is(.rnd-tema-catatan, .rnd-tema-kuis) .rnd-rows :global(.rnd-row) {
-		border-bottom: 0;
 	}
 
 	/* the code sits in a fixed first row, so the cue and the buttons can swap beneath it without moving it */
