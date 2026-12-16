@@ -57,7 +57,7 @@ const themes = [
 							</svg>
 							<span class="rnd-jenis-text">
 								<b>Belajar sepanjang penerbangan</b>
-								<small>Roda memilih rute, bola dunia terbang ke kotanya, lalu boarding pass</small>
+								<small>Bola dunia terbang ke kotanya, lalu boarding pass yang bisa disobek</small>
 							</span>
 						</label>
 					</div>
@@ -72,6 +72,13 @@ const themes = [
 							Rute masuk ke daftar pertama dengan waktu terbangnya. Rute contoh memakai jadwal penerbangan langsung; kota lain dihitung dari jaraknya dan ditandai ±, jadi perkiraan. Bisa juga ditulis sendiri:
 							<code>Asal → Tujuan · 1j 50m</code>, waktu setelah <code>·</code> jadi lama belajar.
 						</p>
+						<label class="rnd-toggle-row rnd-hitung-row">
+							<span class="rnd-hitung-text">
+								<b>Hitung mundur setelah tiket disobek <i class="rnd-baru">Baru</i></b>
+								<small>Jam besar muncul dan menghitung mundur waktu terbang. Dimatikan: layar berhenti di lepas landas.</small>
+							</span>
+							<input type="checkbox" name="hitung" value="1" class="rnd-switch" checked />
+						</label>
 					</div>
 				</fieldset>
 
@@ -141,7 +148,7 @@ const themes = [
 								<label><input type="radio" name="bola" value="polos" /><span>Polos</span></label>
 							</div>
 						</fieldset>
-						<fieldset class="rnd-seg-field rnd-seg-wide">
+						<fieldset class="rnd-seg-field rnd-seg-wide" id="rnd-tata-field">
 							<legend class="rnd-caps">Tata letak</legend>
 							<div class="rnd-seg">
 								<label><input type="radio" name="tata" value="kiri" /><span>Kiri</span></label>
@@ -162,14 +169,14 @@ const themes = [
 								<label><input type="radio" name="tunggu" value="kosong" checked /><span>Kosong</span></label>
 							</div>
 						</fieldset>
-						<fieldset class="rnd-seg-field">
+						<fieldset class="rnd-seg-field" id="rnd-gaya-field">
 							<legend class="rnd-caps">Gerak</legend>
 							<div class="rnd-seg">
 								<label><input type="radio" name="gaya" value="gulir" checked /><span>Gulir</span></label>
 								<label><input type="radio" name="gaya" value="kedip" /><span>Kedip</span></label>
 							</div>
 						</fieldset>
-						<fieldset class="rnd-seg-field">
+						<fieldset class="rnd-seg-field" id="rnd-mode-field">
 							<legend class="rnd-caps">Berhenti</legend>
 							<div class="rnd-seg">
 								<label><input type="radio" name="mode" value="urut" checked /><span>Satu-satu</span></label>
@@ -189,6 +196,9 @@ const themes = [
 							<input type="checkbox" name="suara" value="1" class="rnd-switch" checked />
 						</label>
 					</div>
+					<p class="rnd-hint rnd-terbang-note" id="rnd-terbang-note" hidden>
+						Tata letak, garis, gerak dan cara berhenti hanya muncul untuk Acak tantangan: layar penerbangan selalu menaruh bola dunia di tengah.
+					</p>
 				</details>
 
 				<section class="rnd-section rnd-kode-section" aria-labelledby="rnd-kode-title">
@@ -245,7 +255,7 @@ const themes = [
 				<button type="button" data-act="back">Kembali</button>
 			</div>
 			<div class="rnd-actions" id="rnd-layout-bar" hidden>
-				<span class="rnd-layout-note">Geser judul dan tiap baris ke mana saja</span>
+				<span class="rnd-layout-note" id="rnd-layout-note">Geser judul dan tiap baris ke mana saja</span>
 				<button type="button" data-act="layout-reset">Reset posisi</button>
 				<button type="button" data-act="layout-done">Selesai</button>
 			</div>
@@ -256,10 +266,12 @@ const themes = [
 </Page>
 
 <script>
+	import { arcBytes, countries, countryNames } from "../data/peta";
+
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -291,7 +303,7 @@ const themes = [
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "tata", "garis", "tunggu", "warna", "gaya", "suara", "hitung", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -404,7 +416,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -464,6 +476,7 @@ const themes = [
 		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
+		state.hitung = data.get("hitung") === "1";
 		state.garis = data.get("garis") === "1";
 		state.tunggu = String(data.get("tunggu") ?? "tanya");
 		state.mode = String(data.get("mode") ?? "urut");
@@ -478,6 +491,7 @@ const themes = [
 		const radio = form.querySelector<HTMLInputElement>(`input[name="warna"][value="${state.warna}"]`);
 		if (radio) radio.checked = true;
 		(control("suara") as HTMLInputElement).checked = state.suara;
+		(control("hitung") as HTMLInputElement).checked = state.hitung;
 		(control("garis") as HTMLInputElement).checked = state.garis;
 		control("tunggu").value = state.tunggu;
 		control("mode").value = state.mode;
@@ -952,6 +966,8 @@ const themes = [
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.bentuk !== "baris") params.set("bentuk", state.bentuk);
 		if (state.bentuk === "bumi" && state.bola !== "warna") params.set("bola", state.bola);
+		// the countdown is on unless a link says otherwise, so links made before it existed get it
+		if (state.bentuk === "bumi" && !state.hitung) params.set("hitung", "0");
 		if (state.tata !== tataDefault(state.tema)) params.set("tata", state.tata);
 		if (state.garis !== garisDefault(state.tata)) params.set("garis", state.garis ? "1" : "0");
 		if (state.tunggu !== "tanya") params.set("tunggu", state.tunggu);
@@ -993,6 +1009,7 @@ const themes = [
 		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
 		state.suara = params.get("suara") === "1";
+		state.hitung = params.get("hitung") !== "0";
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
 		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
 		state.gaya = pick(params.get("gaya"), ["gulir", "kedip"], "gulir");
@@ -1026,11 +1043,15 @@ const themes = [
 		const rows = state.lists
 			.map((list) => ({ list, pool: list.items.flatMap((item, j) => (item.on && item.text.trim() ? [j] : [])) }))
 			.filter(({ list, pool }) => list.on && pool.length > 0);
-		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
+		// Penerbangan is the globe: its screen has no rows, and its own colour choice stands in for the first list's shape
+		const flying = state.bentuk === "bumi";
+		const flight = flying && rows.length ? previewFly(rows) : undefined;
+		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${flying ? tataDefault(state.tema) : state.tata}${flying || state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
 		previewEl.replaceChildren(
 			state.tema === "pelajarin" ? h("img", { class: "rnd-p-brand", src: brandSrc, alt: "" }) : "",
-			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, `${rows.length} dari ${rows.length}`)),
-			h(
+			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, flight ? "1 dari 1" : `${rows.length} dari ${rows.length}`)),
+			flight?.el ??
+				h(
 				"div",
 				{ class: "rnd-p-rows" },
 				...rows.map((row, i) => {
@@ -1038,11 +1059,7 @@ const themes = [
 					const el = h("div", { class: `rnd-p-row rnd-size-${row.list.size}${roda ? " rnd-p-roda" : ""}` });
 					el.style.color = textColours[row.list.colour]?.value ?? "";
 					const sample = sampleOf(row);
-					const texts = wheelSlices(row).map((j) => row.list.items[j].text);
-					if (roda)
-						el.append(
-							h("span", { class: "rnd-p-wheel" }, state.bentuk === "bumi" ? buildGlobe(texts, viewFor(sample), flightFor(sample, 1), zoomFor(sample)) : buildWheel(texts)),
-						);
+					if (roda) el.append(h("span", { class: "rnd-p-wheel" }, buildWheel(wheelSlices(row).map((j) => row.list.items[j].text))));
 					if (row.list.label) el.append(h("span", { class: "rnd-p-label" }, row.list.label));
 					el.append(h("span", { class: "rnd-p-value" }, roda ? routeOf(sample).route : sample));
 					if (roda && taskOf(sample)) el.append(h("span", { class: "rnd-p-tugas" }, taskOf(sample)));
@@ -1051,20 +1068,22 @@ const themes = [
 			),
 			state.kode ? h("p", { class: "rnd-p-kode" }, h("span", {}, "Pakai kode"), " ", h("strong", {}, state.kode)) : "",
 		);
+		flight?.paint();
 		const sample = document.getElementById("rnd-kode-sample") as HTMLParagraphElement;
 		(sample.querySelector("strong") as HTMLElement).textContent = state.kode;
 		sample.hidden = !state.kode;
 		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
-		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning";
+		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning" || flying;
 		// Kuning hides the rows still to come while they land one by one, so there is no mark to choose
-		(document.getElementById("rnd-tunggu-field") as HTMLFieldSetElement).hidden = state.tema === "kuning" && state.mode === "urut";
-		// Penerbangan is the globe: its own colour choice stands in for the first list's shape
-		const flying = state.bentuk === "bumi";
+		(document.getElementById("rnd-tunggu-field") as HTMLFieldSetElement).hidden = (state.tema === "kuning" && state.mode === "urut") || flying;
+		// the flight screen has no rows: what places, moves and stops rows has nothing to act on there
+		for (const id of ["rnd-tata-field", "rnd-gaya-field", "rnd-mode-field"]) (document.getElementById(id) as HTMLFieldSetElement).hidden = flying;
+		(document.getElementById("rnd-terbang-note") as HTMLParagraphElement).hidden = !flying;
 		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk !== "roda";
 		(document.getElementById("rnd-terbang-hint") as HTMLElement).hidden = !flying;
 		(document.getElementById("rnd-bentuk-field") as HTMLFieldSetElement).hidden = flying;
 		(document.getElementById("rnd-bola-field") as HTMLFieldSetElement).hidden = !flying;
-		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), flying ? `Bola dunia ${labelOf("bola").toLowerCase()}` : state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")]
+		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = (flying ? [labelOf("tema"), `Bola dunia ${labelOf("bola").toLowerCase()}`] : [labelOf("tema"), state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")])
 			.filter(Boolean)
 			.join(" · ");
 	}
@@ -1125,7 +1144,8 @@ const themes = [
 		beep(1320, 340, "triangle", 0.1);
 	};
 
-	const rowElements = () => [...rowsEl.children].filter((el) => !el.classList.contains("rnd-slot")) as HTMLElement[];
+	// the rows that roll: not the slots placed rows leave behind, and not the flight screen, which is no row
+	const rowElements = () => [...rowsEl.children].filter((el) => !el.classList.contains("rnd-slot") && !el.classList.contains("rnd-fly")) as HTMLElement[];
 
 	// a moved row leaves an empty slot of its size behind, so the rows around it stay where they were
 	const syncSlots = () => {
@@ -1215,7 +1235,7 @@ const themes = [
 		);
 	};
 
-	// bumi: the first list spins on a globe. A place the list below knows gets a pin; the flight flies the great circle.
+	// bumi: the flight screen's globe. A place the list below knows gets a pin; the flight follows the great circle.
 	// name → latitude, longitude, airport, country
 	// prettier-ignore
 	const places: Record<string, [number, number, string, string]> = {
@@ -1261,11 +1281,12 @@ const themes = [
 		const place = places[name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")];
 		return place && { lat: place[0] * radians, lon: place[1] * radians, name: name.trim(), code: place[2], country: place[3] };
 	};
-	const kmOf = (from: Spot, to: Spot) => {
+	const angleOf = (from: Spot, to: Spot) => {
 		const a = vectorOf(from);
 		const b = vectorOf(to);
-		return Math.round(Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * 6371);
+		return Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1));
 	};
+	const kmOf = (from: Spot, to: Spot) => Math.round(angleOf(from, to) * 6371);
 	// a route with no time of its own: about 830 km an hour in the air plus half an hour on the ground, to 5 minutes
 	// (Jakarta → Singapura 1j 35m against 1j 45m scheduled, Amsterdam 14j 10m against 14j 50m); a stop adds a leg
 	const estimateOf = (route: string) => {
@@ -1302,216 +1323,920 @@ const themes = [
 			return Float64Array.from(dots);
 		})());
 
-	// Berwarna: each land dot takes its continent's colour, Indonesia its own
-	// Asia, Indonesia, Eropa, Afrika, Amerika Utara, Amerika Selatan, Oseania, es
-	const regionColours = ["#ffd166", "#ff5d73", "#c3a6ff", "#ff9f43", "#ff8fc7", "#7ee081", "#4fd8c4", "#eef6ff"];
-	const regionOf = (lat: number, lon: number) => {
-		if (lat > 66 || (lat > 59 && lon > -75 && lon < -10)) return 7;
-		if (lon < -25) return lat > 12 || (lat > 7 && lon < -77) ? 4 : 5;
-		if (lat > -11 && lat < 6 && lon > 95 && lon < 141.5 && !(lat > 1.3 && lon > 100 && lon < 104.6) && !(lat > 1.5 && lon > 108 && lon < 119.5) && !(lat > 4.5 && lon > 115) && !(lat < -8 && lat > -9.6 && lon > 124.9 && lon < 127.4)) return 1;
-		if ((lat < -10 && lon > 110) || (lat < 0 && lon > 141.5)) return 6;
-		if (lat > 36 && lon < 45 && lon > -25) return 2;
-		if (lat > 46 && lon < 60 && lon > -25) return 2;
-		if (lat < 37.5 && lon > -20 && lon < 52 && !(lon > 34 && lat > 12)) return 3;
-		return 0;
-	};
-	let landRegions: Uint8Array | undefined;
-	const regionsOf = () =>
-		(landRegions ??= (() => {
-			const dots = landOf();
-			const regions = new Uint8Array(dots.length / 3);
-			for (let i = 0; i < dots.length; i += 3) {
-				const lon = ((((dots[i + 2] / radians + 180) % 360) + 360) % 360) - 180;
-				regions[i / 3] = regionOf(Math.asin(dots[i + 1]) / radians, lon);
-			}
-			return regions;
-		})());
-	let globeCount = 0;
-
-	type Flight = { from: Place; to: Place; progress: number };
-	type Globe = { view: Spot; zoom: number; draw: (view: Spot, flight?: Flight, zoom?: number) => void; pins: { spot: Spot; el: SVGCircleElement; at: number[] }[] };
-	const globes = new WeakMap<Element, Globe>();
-
-	const buildGlobe = (texts: string[], view?: Spot, flight?: Flight, zoom = 1) => {
-		const legs = texts.map(legsOf);
-		const known = legs.flatMap(({ from, to }) => [from, to]).filter((spot): spot is Place => !!spot);
-		const colour = state.bola === "warna";
-		const land = svg("path", { class: "rnd-land" });
-		const limb = svg("path", { class: "rnd-land rnd-land-limb" });
-		const regions = colour ? regionColours.map((fill) => svg("path", { class: "rnd-land rnd-land-warna", style: `stroke: ${fill}` })) : [];
-		const route = svg("path", { class: "rnd-flight" });
-		const routeUnder = svg("path", { class: "rnd-flight rnd-flight-under" });
-		const plane = svg("path", { class: "rnd-plane", d: "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" });
-		const fromLabel = svg("text", { class: "rnd-place", "text-anchor": "middle" });
-		const toLabel = svg("text", { class: "rnd-place rnd-place-to", "text-anchor": "middle" });
-		const pins: Globe["pins"] = [];
-		const pinLayer = svg("g", { class: "rnd-pins" });
-		const seen = new Set<string>();
-		legs.forEach(({ from, to }) => {
-			for (const [spot, kind] of [[from, "from"], [to, "to"]] as const) {
-				if (!spot) continue;
-				const key = `${kind}${spot.lat}${spot.lon}`;
-				if (seen.has(key)) continue;
-				seen.add(key);
-				const el = svg("circle", { class: `rnd-pin rnd-pin-${kind}`, r: kind === "from" ? "3.4" : "2.8" }) as SVGCircleElement;
-				pins.push({ spot, el, at: [] });
-				pinLayer.append(el);
-			}
-		});
-		// zoomed in, the globe is a lens: the sphere grows past the rim and what falls outside it is left out
-		const at = (spot: Spot, v: Spot, scale: number, lift = 1) => {
-			const d = spot.lon - v.lon;
-			const cosLat = Math.cos(spot.lat);
-			const z = Math.sin(v.lat) * Math.sin(spot.lat) + Math.cos(v.lat) * cosLat * Math.cos(d);
-			const x = cosLat * Math.sin(d);
-			const y = Math.cos(v.lat) * Math.sin(spot.lat) - Math.sin(v.lat) * cosLat * Math.cos(d);
-			return [scale * lift * x, -scale * lift * y, z];
-		};
-		const globe: Globe = {
-			view: view ?? (known.length ? centreOf(known) : { lat: 0, lon: 110 * radians }),
-			zoom,
-			pins,
-			draw: (v, f, z = globe.zoom) => {
-				globe.view = v;
-				globe.zoom = z;
-				const scale = 100 * z;
-				const sinV = Math.sin(v.lat);
-				const cosV = Math.cos(v.lat);
-				const dots = landOf();
-				const regionOfDot = colour ? regionsOf() : undefined;
-				const painted = regions.map(() => "");
-				let front = "";
-				let edge = "";
-				for (let i = 0; i < dots.length; i += 3) {
-					const d = dots[i + 2] - v.lon;
-					const cosD = Math.cos(d);
-					const depth = sinV * dots[i + 1] + cosV * dots[i] * cosD;
-					if (depth <= 0) continue;
-					const x = scale * dots[i] * Math.sin(d);
-					const y = -scale * (cosV * dots[i + 1] - sinV * dots[i] * cosD);
-					if (x * x + y * y > 9604) continue;
-					const dot = `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
-					if (regionOfDot) painted[regionOfDot[i / 3]] += dot;
-					else if (depth > 0.3) front += dot;
-					else edge += dot;
+	// Berwarna: Natural Earth's countries in five map inks, Indonesia in red, on a canvas. Every point is a unit vector;
+	// a border two countries share is stored, turned and stroked once.
+	const mapInks = ["#ff9f43", "#ff6fb5", "#ffd23f", "#3ddc97", "#8e7cff", "#ff4d4d", "#f3f7fa"];
+	type Range = [start: number, length: number];
+	type World = { points: Float64Array; seam: Uint8Array; arcs: Range[]; inks: Int32Array[][]; grid: Range[]; dots: Range };
+	let world: World | undefined;
+	let turned = new Float32Array(0);
+	const worldOf = () =>
+		(world ??= (() => {
+			const bytes = Uint8Array.from(atob(arcBytes), (c) => c.charCodeAt(0));
+			const xyz: number[] = [];
+			const seam: number[] = [];
+			const add = (lon: number, lat: number, onSeam = false) => {
+				xyz.push(...vectorOf({ lat: lat * radians, lon: lon * radians }));
+				seam.push(onSeam ? 1 : 0);
+			};
+			const int16 = (at: number) => ((bytes[at] | (bytes[at + 1] << 8)) << 16) >> 16;
+			const arcs: Range[] = [];
+			for (let at = 0; at < bytes.length; ) {
+				const steps = bytes[at] | (bytes[at + 1] << 8);
+				let x = int16(at + 2);
+				let y = int16(at + 4);
+				at += 6;
+				arcs.push([seam.length, steps + 1]);
+				add(x / 20, y / 20, Math.abs(x) === 3600);
+				for (let k = 0; k < steps; k++, at += 2) {
+					x += (bytes[at] << 24) >> 24;
+					y += (bytes[at + 1] << 24) >> 24;
+					add(x / 20, y / 20, Math.abs(x) === 3600);
 				}
-				land.setAttribute("d", front);
-				limb.setAttribute("d", edge);
-				regions.forEach((path, k) => path.setAttribute("d", painted[k]));
-				// dots spread apart as the globe zooms; they grow a little so the land still reads as land
-				land.style.strokeWidth = limb.style.strokeWidth = z > 1 ? `${(1.7 * Math.sqrt(z)).toFixed(2)}px` : "";
-				for (const path of regions) path.style.strokeWidth = `${((colour ? 2.15 : 1.7) * Math.sqrt(Math.max(z, 1))).toFixed(2)}px`;
-				for (const pin of pins) {
-					pin.at = at(pin.spot, v, scale);
-					pin.el.setAttribute("cx", pin.at[0].toFixed(1));
-					pin.el.setAttribute("cy", pin.at[1].toFixed(1));
-					pin.el.setAttribute("visibility", pin.at[2] > 0.05 && Math.hypot(pin.at[0], pin.at[1]) < 97 ? "visible" : "hidden");
-				}
-				// the flight rises off the surface by a share of its length; a point behind the globe shows once it clears the rim
-				let line = "";
-				let tip: number[] | undefined;
-				let heading = 0;
-				if (f && f.progress > 0) {
-					const a = vectorOf(f.from);
-					const b = vectorOf(f.to);
-					const angle = Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1));
-					const steps = 64;
-					let pen = false;
-					// whole steps up to the plane, then the plane's exact place, so it moves on every frame
-					const ts = Array.from({ length: Math.floor(steps * f.progress) + 1 }, (_, k) => k / steps);
-					if (ts[ts.length - 1] < f.progress) ts.push(f.progress);
-					for (const t of ts) {
-						const w = angle < 1e-6 ? [1 - t, t] : [Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle)];
-						const p = at(spotAt(a.map((n, j) => w[0] * n + w[1] * b[j])), v, scale, 1 + 0.32 * (angle / Math.PI) * Math.sin(Math.PI * t));
-						const shows = (p[2] > 0 || Math.hypot(p[0], p[1]) > scale) && Math.hypot(p[0], p[1]) < 100;
-						if (shows) line += `${pen ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-						if (shows && tip) heading = Math.atan2(p[1] - tip[1], p[0] - tip[0]);
-						pen = shows;
-						tip = shows ? p : undefined;
+			}
+			// a ring is its arcs end to end; each arc starts where the one before it stopped, so its first point is left out
+			const inks: Int32Array[][] = mapInks.map(() => []);
+			for (const [ink, rings] of countries)
+				for (const ring of rings) {
+					const order: number[] = [];
+					for (const n of ring) {
+						const [start, length] = arcs[n < 0 ? ~n : n];
+						for (let k = 1; k < length; k++) order.push(n < 0 ? start + length - 1 - k : start + k);
 					}
+					inks[ink].push(Int32Array.from(order));
 				}
-				route.setAttribute("d", line);
-				routeUnder.setAttribute("d", colour ? line : "");
-				// the two ends are named once the plane leaves, and once it lands; a name stays inside the globe
-				for (const [label, place, shown] of [[fromLabel, f?.from, !!f && f.progress > 0], [toLabel, f?.to, !!f && f.progress >= 1]] as const) {
-					const spot = place && at(place, v, scale);
-					const visible = shown && !!spot && spot[2] > 0.05 && Math.hypot(spot[0], spot[1]) < 97;
-					label.setAttribute("visibility", visible ? "visible" : "hidden");
-					if (!visible || !spot || !place) continue;
-					const name = label === toLabel && place.country.toLowerCase() !== place.name.toLowerCase() ? `${place.name}, ${place.country}` : place.name;
-					label.textContent = name;
-					const half = name.length * (label === toLabel ? 3.4 : 2.8);
-					label.setAttribute("x", clamp(spot[0], -96 + half, 96 - half).toFixed(1));
-					const other = (label === toLabel ? f?.from : f?.to) ?? place;
-					const below = spot[1] < -80 || (spot[1] < 80 && at(other, v, scale)[1] < spot[1] - 4);
-					label.setAttribute("y", (below ? spot[1] + 16 : spot[1] - 9).toFixed(1));
-				}
-				plane.setAttribute("visibility", tip && f && f.progress < 1 ? "visible" : "hidden");
-				if (tip) plane.setAttribute("transform", `translate(${tip[0].toFixed(1)} ${tip[1].toFixed(1)}) rotate(${((heading * 180) / Math.PI + 90).toFixed(1)}) scale(0.62) translate(-12 -12)`);
-			},
+			const grid: Range[] = [];
+			for (let lon = -180; lon < 180; lon += 15) {
+				grid.push([seam.length, 41]);
+				for (let lat = -80; lat <= 80; lat += 4) add(lon, lat);
+			}
+			for (let lat = -75; lat <= 75; lat += 15) {
+				grid.push([seam.length, 91]);
+				for (let lon = -180; lon <= 180; lon += 4) add(lon, lat);
+			}
+			const land = landOf();
+			const dots: Range = [seam.length, land.length / 3];
+			for (let i = 0; i < land.length; i += 3) {
+				xyz.push(land[i] * Math.cos(land[i + 2]), land[i] * Math.sin(land[i + 2]), land[i + 1]);
+				seam.push(0);
+			}
+			turned = new Float32Array(xyz.length);
+			return { points: Float64Array.from(xyz), seam: Uint8Array.from(seam), arcs, inks, grid, dots };
+		})());
+
+	// one country ring. Where it dips behind the globe it follows the rim, by as much as its hidden points turn round the
+	// centre, so the land that still shows closes along the edge.
+	const ringPath = (ctx: CanvasRenderingContext2D, ring: Int32Array, cx: number, cy: number, radius: number) => {
+		const count = ring.length;
+		let first = 0;
+		while (first < count && turned[ring[first] * 3 + 2] <= 0) first++;
+		if (first === count) return;
+		let prev = ring[first] * 3;
+		let hidden = false;
+		let exit = 0;
+		let last = 0;
+		let sweep = 0;
+		const turn = (angle: number) => {
+			const by = angle - last;
+			sweep += by > Math.PI ? by - 2 * Math.PI : by < -Math.PI ? by + 2 * Math.PI : by;
+			last = angle;
 		};
-		// Berwarna: a lit blue sea in a thin haze, the land in colour, and a shade that rounds the sphere off towards its rim
-		const n = ++globeCount;
-		const stops = (...list: [string, string, number][]) => list.map(([offset, color, opacity]) => svg("stop", { offset, "stop-color": color, "stop-opacity": String(opacity) }));
-		const look = colour
-			? [
-					svg(
-						"defs",
-						{},
-						svg("radialGradient", { id: `rnd-sea-${n}`, gradientUnits: "userSpaceOnUse", cx: "-34", cy: "-40", r: "150" }, ...stops(["0", "#7fd0ff", 1], ["0.5", "#2f86e8", 1], ["1", "#0f3c96", 1])),
-						svg("radialGradient", { id: `rnd-shade-${n}`, gradientUnits: "userSpaceOnUse", cx: "-30", cy: "-36", r: "142" }, ...stops(["0", "#ffffff", 0.22], ["0.42", "#ffffff", 0], ["0.78", "#041a4a", 0.12], ["1", "#041a4a", 0.5])),
-						svg("radialGradient", { id: `rnd-haze-${n}`, gradientUnits: "userSpaceOnUse", cx: "0", cy: "0", r: "110" }, ...stops(["0.86", "#8fd3ff", 0.75], ["1", "#8fd3ff", 0])),
-					),
-					svg("circle", { class: "rnd-haze", r: "110", fill: `url(#rnd-haze-${n})` }),
-					svg("circle", { class: "rnd-ocean rnd-ocean-warna", r: "100", style: `fill: url(#rnd-sea-${n})` }),
-					...regions,
-					svg("circle", { class: "rnd-shade", r: "100", fill: `url(#rnd-shade-${n})` }),
-				]
-			: [svg("circle", { class: "rnd-ocean", r: "100" }), limb, land];
-		const el = svg(
-			"svg",
-			{ viewBox: "-112 -112 224 224", "aria-hidden": "true", class: `rnd-globe-svg${colour ? " rnd-globe-warna" : ""}` },
-			...look,
-			svg("circle", { class: "rnd-rim", r: "100" }),
-			pinLayer,
-			routeUnder,
-			route,
-			plane,
-			fromLabel,
-			toLabel,
-		);
-		globes.set(el, globe);
-		globe.draw(globe.view, flight, zoom);
-		// a globe drawn with its flight already flown, as the preview is, shows that flight's pin landed
-		const landed = flight && flight.progress >= 1 && pins.find(({ spot, el: pin }) => pin.classList.contains("rnd-pin-to") && spot.lat === flight.to.lat && spot.lon === flight.to.lon);
-		if (landed) {
-			landed.el.classList.add("rnd-pin-win");
-			landed.el.setAttribute("r", "5.5");
+		ctx.moveTo(turned[prev], turned[prev + 1]);
+		for (let k = 1; k <= count; k++) {
+			const i = ring[(first + k) % count] * 3;
+			const front = turned[i + 2] > 0;
+			if (front === hidden) {
+				const t = turned[prev + 2] / (turned[prev + 2] - turned[i + 2]);
+				const angle = Math.atan2(turned[prev + 1] + t * (turned[i + 1] - turned[prev + 1]) - cy, turned[prev] + t * (turned[i] - turned[prev]) - cx);
+				if (front) {
+					turn(angle);
+					ctx.arc(cx, cy, radius, exit, exit + sweep, sweep < 0);
+				} else {
+					ctx.lineTo(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+					exit = last = angle;
+					sweep = 0;
+				}
+				hidden = !front;
+			}
+			if (front) ctx.lineTo(turned[i], turned[i + 1]);
+			else turn(Math.atan2(turned[i + 1] - cy, turned[i] - cx));
+			prev = i;
 		}
+		ctx.closePath();
+	};
+
+	type Flight = { from: Place; to: Place };
+	type Scene = {
+		width: number;
+		height: number;
+		cx: number;
+		cy: number;
+		radius: number;
+		view: Spot;
+		colour: boolean;
+		ink: string;
+		paper: string;
+		font: string;
+		pins: { spot: Spot; from: boolean }[];
+		flight?: Flight;
+		// how much of the route is dotted in, where the plane is on it (below 0: no plane), how far the landing rays reach
+		drawn: number;
+		plane: number;
+		burst: number;
+		lines: number;
+		landed: boolean;
+		names: boolean;
+	};
+	const planeShape = new Path2D("M0-13c1.6 0 2.6 1.6 2.6 4v5.2l10 6v2.8l-10-3v5.4l3 2.3v2.1L0 10.6l-5.6 1.2v-2.1l3-2.3V2l-10 3V2.2l10-6V-9c0-2.4 1-4 2.6-4z");
+	const sameSpot = (a?: Spot, b?: Spot) => !!a && !!b && a.lat === b.lat && a.lon === b.lon;
+
+	// the globe at any size and turn; a globe wider than its canvas is cut by it. Returns where the flight's ends fell.
+	const paintGlobe = (ctx: CanvasRenderingContext2D, s: Scene) => {
+		const { points, seam, arcs, inks, grid, dots } = worldOf();
+		const { cx, cy, radius, view } = s;
+		const sinLat = Math.sin(view.lat);
+		const cosLat = Math.cos(view.lat);
+		const sinLon = Math.sin(view.lon);
+		const cosLon = Math.cos(view.lon);
+		const [first, last] = s.colour ? [0, dots[0]] : [dots[0], dots[0] + dots[1]];
+		for (let i = first * 3; i < last * 3; i += 3) {
+			const out = cosLon * points[i] + sinLon * points[i + 1];
+			turned[i] = cx + radius * (cosLon * points[i + 1] - sinLon * points[i]);
+			turned[i + 1] = cy - radius * (cosLat * points[i + 2] - sinLat * out);
+			turned[i + 2] = sinLat * points[i + 2] + cosLat * out;
+		}
+		const at = (spot: Spot, lift = 1) => {
+			const [x, y, z] = vectorOf(spot);
+			const out = cosLon * x + sinLon * y;
+			return [cx + radius * lift * (cosLon * y - sinLon * x), cy - radius * lift * (cosLat * z - sinLat * out), sinLat * z + cosLat * out];
+		};
+		const disc = () => {
+			ctx.beginPath();
+			ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+		};
+		const blob = (p: number[], r: number, fill: string, stroke = "", width = 0) => {
+			ctx.beginPath();
+			ctx.arc(p[0], p[1], r, 0, 2 * Math.PI);
+			ctx.fillStyle = fill;
+			ctx.fill();
+			if (!stroke) return;
+			ctx.strokeStyle = stroke;
+			ctx.lineWidth = width;
+			ctx.stroke();
+		};
+		ctx.clearRect(0, 0, s.width, s.height);
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+		if (s.lines > 0) {
+			ctx.globalAlpha = s.lines;
+			ctx.strokeStyle = s.ink;
+			ctx.lineWidth = clamp(radius * 0.02, 3, 6);
+			for (const [reach, half] of [[1.2, 0.55], [1.3, 0.34], [1.38, 0.13]])
+				for (const side of [0, Math.PI]) {
+					ctx.beginPath();
+					ctx.arc(cx, cy, radius * reach, side - half, side + half);
+					ctx.stroke();
+				}
+			ctx.globalAlpha = 1;
+		}
+		disc();
+		if (s.colour) {
+			const sea = ctx.createRadialGradient(cx - 0.3 * radius, cy - 0.4 * radius, 0, cx - 0.1 * radius, cy - 0.1 * radius, 1.3 * radius);
+			sea.addColorStop(0, "#ddf2ff");
+			sea.addColorStop(0.55, "#bfe4ff");
+			sea.addColorStop(1, "#8cc9f8");
+			ctx.fillStyle = sea;
+			ctx.fill();
+			ctx.beginPath();
+			for (const [start, length] of grid) {
+				let pen = false;
+				for (let k = 0; k < length; k++) {
+					const i = (start + k) * 3;
+					const shows = turned[i + 2] > 0;
+					if (shows && pen) ctx.lineTo(turned[i], turned[i + 1]);
+					else if (shows) ctx.moveTo(turned[i], turned[i + 1]);
+					pen = shows;
+				}
+			}
+			ctx.strokeStyle = "rgb(255 255 255 / 0.6)";
+			ctx.lineWidth = 1;
+			ctx.stroke();
+			inks.forEach((rings, ink) => {
+				ctx.beginPath();
+				for (const ring of rings) ringPath(ctx, ring, cx, cy, radius);
+				ctx.fillStyle = mapInks[ink];
+				ctx.fill("evenodd");
+			});
+			// the 180° meridian cuts Russia and the ice in two in the file; those cuts are not borders
+			ctx.beginPath();
+			for (const [start, length] of arcs) {
+				let pen = false;
+				for (let k = 0; k < length; k++) {
+					const n = start + k;
+					const shows = turned[n * 3 + 2] > 0;
+					if (shows && pen && !(seam[n] && seam[n - 1])) ctx.lineTo(turned[n * 3], turned[n * 3 + 1]);
+					else if (shows) ctx.moveTo(turned[n * 3], turned[n * 3 + 1]);
+					pen = shows;
+				}
+			}
+			ctx.strokeStyle = "#fff";
+			ctx.lineWidth = clamp(radius / 300, 0.8, 1.8);
+			ctx.stroke();
+		} else {
+			ctx.globalAlpha = 0.1;
+			ctx.fillStyle = s.ink;
+			ctx.fill();
+			ctx.globalAlpha = 0.8;
+			const r = Math.max(radius * 0.0085, 0.9);
+			ctx.beginPath();
+			for (let i = first * 3; i < last * 3; i += 3) {
+				if (turned[i + 2] <= 0 || turned[i] < -r || turned[i] > s.width + r || turned[i + 1] < -r || turned[i + 1] > s.height + r) continue;
+				ctx.moveTo(turned[i] + r, turned[i + 1]);
+				ctx.arc(turned[i], turned[i + 1], r, 0, 2 * Math.PI);
+			}
+			ctx.fill();
+			ctx.globalAlpha = 1;
+		}
+		const ink = s.colour ? "#111" : s.ink;
+		const paper = s.colour ? "#fff" : s.paper;
+		const fromAt = s.flight && at(s.flight.from);
+		const toAt = s.flight && at(s.flight.to);
+		if (s.colour && s.names) {
+			const size = clamp(radius / 52, 10, 15);
+			ctx.font = `800 ${size.toFixed(1)}px ${s.font}`;
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			ctx.letterSpacing = `${(size * 0.12).toFixed(1)}px`;
+			ctx.fillStyle = "rgb(17 17 17 / 0.78)";
+			for (const [name, lon, lat, wide] of countryNames) {
+				if ((wide * radius) / 1000 < 56) continue;
+				const p = at({ lat: lat * radians, lon: lon * radians });
+				// a name gives way to the flight's ends and the tags beside them
+				if (p[2] < 0.3 || [fromAt, toAt].some((end) => end && Math.abs(end[0] - p[0]) < 150 && Math.abs(end[1] - p[1]) < 26)) continue;
+				// nor is a name cut by the edge of the canvas
+				const half = ctx.measureText(name.toUpperCase()).width / 2 + 6;
+				if (p[0] < half || p[0] > s.width - half || p[1] < size || p[1] > s.height - size) continue;
+				ctx.fillText(name.toUpperCase(), p[0], p[1]);
+			}
+			ctx.letterSpacing = "0px";
+		}
+		if (s.colour) {
+			disc();
+			const shade = ctx.createRadialGradient(cx, cy, 0.72 * radius, cx, cy, radius);
+			shade.addColorStop(0, "rgb(17 17 17 / 0)");
+			shade.addColorStop(1, "rgb(17 17 17 / 0.2)");
+			ctx.fillStyle = shade;
+			ctx.fill();
+		}
+		disc();
+		ctx.strokeStyle = s.ink;
+		ctx.lineWidth = clamp(radius * 0.021, 3, 6);
+		ctx.stroke();
+
+		const size = clamp(radius * 0.018, 3.5, 6);
+		ctx.globalAlpha = s.landed ? 0.35 : 1;
+		for (const pin of s.pins) {
+			if (s.landed && (sameSpot(pin.spot, s.flight?.from) || sameSpot(pin.spot, s.flight?.to))) continue;
+			const p = at(pin.spot);
+			if (p[2] <= 0.04) continue;
+			blob(p, pin.from ? size * 2.6 : size * 1.1, paper, ink, pin.from ? size * 0.8 : size * 0.5);
+			if (pin.from) blob(p, size, ink);
+		}
+		ctx.globalAlpha = 1;
+		if (!s.flight || !fromAt || !toAt || !s.landed) return { from: fromAt, to: toAt };
+
+		// the flight rises off the surface by a share of its length; a point behind the globe shows once it clears the rim
+		const a = vectorOf(s.flight.from);
+		const b = vectorOf(s.flight.to);
+		const angle = angleOf(s.flight.from, s.flight.to);
+		const along = (t: number) => {
+			const w = angle < 1e-6 ? [1 - t, t] : [Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle)];
+			return at(spotAt(a.map((n, j) => w[0] * n + w[1] * b[j])), 1 + 0.32 * (angle / Math.PI) * Math.sin(Math.PI * t));
+		};
+		const gap = clamp(radius * 0.016, 9, 13);
+		const dot = clamp(radius * 0.004 + 1.4, 2.2, 3.2);
+		const route: number[][] = [];
+		let before = along(0);
+		let run = 0;
+		for (let k = 1; k <= 400 * s.drawn; k++) {
+			const p = along(k / 400);
+			run += Math.hypot(p[0] - before[0], p[1] - before[1]);
+			before = p;
+			if (run < gap || !(p[2] > 0 || Math.hypot(p[0] - cx, p[1] - cy) > radius)) continue;
+			run = 0;
+			if (Math.hypot(p[0] - toAt[0], p[1] - toAt[1]) > size * 2.6) route.push([p[0], p[1], k / 400]);
+		}
+		for (const p of route) blob(p, dot + 1.7, paper);
+		for (const p of route) blob(p, dot, ink);
+		// what the plane has still to fly is paler
+		ctx.globalAlpha = 0.62;
+		if (s.plane >= 0) for (const p of route) if (p[2] > s.plane) blob(p, dot, paper);
+		ctx.globalAlpha = 1;
+		if (fromAt[2] > 0.04) blob(fromAt, size * 1.9, paper, ink, size * 0.7);
+		if (toAt[2] > 0.04) {
+			if (s.burst > 0) {
+				ctx.strokeStyle = ink;
+				ctx.lineWidth = size * 0.8;
+				ctx.beginPath();
+				for (let k = 0; k < 8; k++) {
+					const [x, y] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+					ctx.moveTo(toAt[0] + x * size * 3.6, toAt[1] + y * size * 3.6);
+					ctx.lineTo(toAt[0] + x * size * (3.6 + 3.4 * s.burst), toAt[1] + y * size * (3.6 + 3.4 * s.burst));
+				}
+				ctx.stroke();
+			}
+			blob(toAt, size * 1.9, "#ffd23f", ink, size * 0.7);
+		}
+		if (s.plane >= 0) {
+			const p = along(s.plane);
+			const q = s.plane < 0.99 ? along(s.plane + 0.01) : along(s.plane - 0.01);
+			const heading = Math.atan2(q[1] - p[1], q[0] - p[0]) + (s.plane < 0.99 ? 0 : Math.PI);
+			const scale = clamp(radius * 0.045, 22, 38) / 26;
+			ctx.save();
+			ctx.translate(p[0], p[1]);
+			ctx.rotate(heading + Math.PI / 2);
+			ctx.scale(scale, scale);
+			ctx.strokeStyle = paper;
+			ctx.lineWidth = 3.2 / scale;
+			ctx.stroke(planeShape);
+			ctx.fillStyle = ink;
+			ctx.fill(planeShape);
+			ctx.restore();
+		}
+		return { from: fromAt, to: toAt };
+	};
+
+	const arrows = /\s*(?:→|->)\s*/;
+	// the city every route leaves from, when they all leave from one
+	const sharedOrigin = (texts: string[]) => {
+		const parts = texts.map((text) => routeOf(text).route.split(arrows));
+		return parts.length && parts.every((part) => part.length === 2 && part[0] === parts[0][0]) ? parts[0][0] : "";
+	};
+	const pinsOf = (texts: string[]) => {
+		const pins: Scene["pins"] = [];
+		for (const { from, to } of texts.map(legsOf))
+			for (const [spot, start] of [[from, true], [to, false]] as const)
+				if (spot && !pins.some((pin) => sameSpot(pin.spot, spot))) pins.push({ spot, from: start });
+		return pins;
+	};
+	// "Belajar Farmakologi selama 3 jam 20 menit": the second list names what to study, the flight says for how long
+	const missionOf = (minutes: number, subject: string): (Node | string)[] =>
+		minutes ? [`Belajar ${subject ? `${subject} ` : ""}selama `, h("mark", {}, spoken(minutes))] : subject ? [`Belajar ${subject}`] : [];
+	const clockText = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+	// Penerbangan: the globe has the screen to itself. Its size is one number, its radius: past half its box it hangs
+	// from the top of the box and the rest falls below the edge, which is the dome a landed flight is shown on.
+	type Fly = {
+		el: HTMLElement;
+		box: HTMLElement;
+		canvas: HTMLCanvasElement;
+		ctx: CanvasRenderingContext2D;
+		caps: HTMLElement;
+		main: HTMLElement;
+		task: HTMLElement;
+		more: HTMLElement;
+		sticker: HTMLElement;
+		fromTag: HTMLElement;
+		toTag: HTMLElement;
+		texts: string[];
+		pins: Scene["pins"];
+		width: number;
+		height: number;
+		base: number;
+		radius: number;
+		view: Spot;
+		ink: string;
+		paper: string;
+		font: string;
+		fase: string;
+		final: string;
+		home?: { radius: number; view: Spot };
+		flight?: Flight;
+		drawn: number;
+		plane: number;
+		burst: number;
+		lines: number;
+		// busy: the draw is moving the globe; held: a finger is on it; loose: it was moved off the landed route
+		busy: boolean;
+		held: boolean;
+		loose: boolean;
+		dirty: boolean;
+		touched: number;
+		swallow: number;
+		glide: [number, number];
+	};
+	let fly: Fly | undefined;
+	const setFase = (f: Fly, fase: string) => {
+		f.fase = fase;
+		f.el.dataset.fase = fase;
+		// a phone has no space bar, and no room for the longer line
+		if (fase === "menunggu") cue.textContent = `Seret untuk memutar · ${innerWidth < 600 ? "ketuk" : "ketuk atau tekan spasi"} untuk terbang`;
+		if (fase === "mencari") cue.textContent = "Sedang mencari tujuan…";
+	};
+	const centreY = (f: Fly, radius = f.radius) => Math.max(f.height / 2, radius + 10);
+	const widest = (f: Fly) => Math.max(f.base, Math.min(2.3 * f.height, 1.45 * f.width));
+
+	// where the globe stops for a route: close enough that the flight spans a good part of the box, turned so the flight
+	// sits in the middle of what shows. A route with no place the globe knows has no such stop.
+	const frameFor = (f: Fly, text: string) => {
+		const { from, to } = legsOf(text);
+		if (!to) return undefined;
+		const middle = from ? centreOf([from, to]) : to;
+		const span = Math.min(0.4 * f.width, 0.57 * f.height);
+		const radius = clamp(from ? span / (2 * Math.max(Math.sin(angleOf(from, to) / 2), 1e-3)) : f.base * 2.2, f.base, widest(f));
+		const drop = centreY(f, radius) - f.height / 2;
+		return { radius, view: { lat: clamp(middle.lat - Math.asin(clamp(drop / radius, 0, 0.98)), -1.45, 1.45), lon: middle.lon } };
+	};
+
+	const placeTag = (f: Fly, tag: HTMLElement, at: number[] | undefined, other: number[] | undefined) => {
+		const seen = !!at && at[2] > 0.05 && at[0] > 0 && at[0] < f.width && at[1] > 0 && at[1] < f.height;
+		tag.style.visibility = seen ? "" : "hidden";
+		if (!seen || !at) return;
+		// a tag sits on the side away from the flight's other end, unless the box's edge would cut it there
+		const away = !other || at[0] >= other[0];
+		const right = away ? at[0] + 26 + tag.offsetWidth <= f.width || at[0] - 26 - tag.offsetWidth < 0 : at[0] - 26 - tag.offsetWidth < 0 && at[0] + 26 + tag.offsetWidth <= f.width;
+		tag.style.transform = `translate(${(at[0] + (right ? 20 : -20)).toFixed(1)}px, ${at[1].toFixed(1)}px) translate(${right ? "0" : "-100%"}, -50%)`;
+	};
+
+	const drawFly = (f: Fly) => {
+		const cy = centreY(f);
+		const ends = paintGlobe(f.ctx, {
+			width: f.width,
+			height: f.height,
+			cx: f.width / 2,
+			cy,
+			radius: f.radius,
+			view: f.view,
+			colour: state.bola === "warna",
+			ink: f.ink,
+			paper: f.paper,
+			font: f.font,
+			pins: f.pins,
+			flight: f.flight,
+			drawn: f.drawn,
+			plane: f.plane,
+			burst: f.burst,
+			lines: f.lines,
+			landed: f.fase !== "menunggu" && f.fase !== "mencari",
+			names: f.radius > f.base * 1.5,
+		});
+		f.box.classList.toggle("rnd-fly-dome", cy + f.radius > f.height + 1);
+		placeTag(f, f.fromTag, ends.from, ends.to);
+		placeTag(f, f.toTag, ends.to, ends.from);
+		// the landed city's sticker keeps to the side the city is not on
+		if (ends.to) f.sticker.classList.toggle("rnd-fly-sticker-right", ends.to[0] < f.width * 0.44);
+		f.el.dataset.plane = f.plane.toFixed(3);
+		f.el.dataset.zoom = (f.radius / f.base).toFixed(2);
+		f.el.dataset.view = `${(f.view.lat / radians).toFixed(1)},${(((f.view.lon / radians) % 360) + 360) % 360 | 0}`;
+	};
+
+	const turnFly = (f: Fly, dx: number, dy: number) => {
+		f.view = { lat: clamp(f.view.lat + dy / f.radius, -1.48, 1.48), lon: f.view.lon - dx / f.radius };
+		f.dirty = true;
+	};
+	// the globe plays only when nothing else has it: not during the draw, under the open pass or while texts are placed
+	const flyFree = (f: Fly) => !f.busy && passEl.hidden && stage.dataset.mode !== "layout";
+	const zoomFly = (factor: number) => {
+		const f = fly;
+		if (!f || !flyFree(f)) return;
+		f.radius = clamp(f.radius * factor, f.base * 0.55, widest(f) * 2.4);
+		f.loose = true;
+		f.touched = performance.now();
+		f.dirty = true;
+		f.el.classList.add("rnd-fly-played");
+	};
+
+	// the globe turns by itself while it waits, glides on after a flick, and a landed flight left off-centre comes back
+	let flyFrame = 0;
+	let flyLast = 0;
+	const loopFly = (now: number) => {
+		flyFrame = 0;
+		const f = fly;
+		if (!f || stage.hidden || !f.el.isConnected) return;
+		const dt = Math.min((now - flyLast) / 1000, 0.05);
+		flyLast = now;
+		if (flyFree(f) && !f.held) {
+			if (Math.hypot(f.glide[0], f.glide[1]) > 12) {
+				turnFly(f, f.glide[0] * dt, f.glide[1] * dt);
+				f.glide = [f.glide[0] * Math.exp(-3.2 * dt), f.glide[1] * Math.exp(-3.2 * dt)];
+				f.touched = now;
+			} else if (f.home && f.loose && now - f.touched > 2000) {
+				const pull = reducedMotion.matches ? 1 : 1 - Math.exp(-4.5 * dt);
+				const lon = ((((f.home.view.lon - f.view.lon) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+				const lat = f.home.view.lat - f.view.lat;
+				const size = f.home.radius - f.radius;
+				f.loose = Math.abs(lon) + Math.abs(lat) > 0.002 || Math.abs(size) > 0.5;
+				f.view = f.loose ? { lat: f.view.lat + lat * pull, lon: f.view.lon + lon * pull } : { ...f.home.view };
+				f.radius = f.loose ? f.radius + size * pull : f.home.radius;
+				f.dirty = true;
+			} else if (f.fase === "menunggu" && !reducedMotion.matches && now - f.touched > 1400) {
+				f.view = { lat: f.view.lat, lon: f.view.lon - 0.12 * dt };
+				f.dirty = true;
+			}
+		}
+		if (f.dirty && f.width) {
+			f.dirty = false;
+			drawFly(f);
+		}
+		flyFrame = requestAnimationFrame(loopFly);
+	};
+	const runFly = () => {
+		if (flyFrame) return;
+		flyLast = performance.now();
+		flyFrame = requestAnimationFrame(loopFly);
+	};
+
+	const sizeFly = (f: Fly) => {
+		const width = f.box.clientWidth;
+		const height = f.box.clientHeight;
+		if (fly !== f || !width || !height) return;
+		const ratio = Math.min(devicePixelRatio || 1, 2);
+		f.canvas.width = Math.round(width * ratio);
+		f.canvas.height = Math.round(height * ratio);
+		f.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+		const was = f.base;
+		f.width = width;
+		f.height = height;
+		f.base = Math.max(40, Math.min(height / 2 - 12, width * 0.44));
+		f.home = f.final ? frameFor(f, f.final) : undefined;
+		f.radius = was ? (f.radius * f.base) / was : f.base;
+		// a landed flight settles into its place in the resized box, as it does after being played with
+		if (f.home) {
+			f.loose = true;
+			f.touched = 0;
+		}
+		const style = getComputedStyle(stage);
+		f.ink = style.color;
+		f.paper = style.getPropertyValue("--rnd-bg").trim() || "#fff";
+		f.font = style.fontFamily;
+		f.dirty = true;
+		runFly();
+	};
+
+	// one finger turns the globe, two pinch it larger or smaller, the wheel and a trackpad pinch zoom it. A drag is
+	// never a tap: the click that ends one is swallowed, so it does not start the draw.
+	const capture = (el: HTMLElement, id: number) => {
+		try {
+			el.setPointerCapture(id);
+		} catch {
+			// the pointer was lifted before this ran: there is nothing left to follow
+		}
+	};
+	const holdFly = (f: Fly) => {
+		const held = new Map<number, [number, number]>();
+		const gapOf = () => {
+			const [a, b] = [...held.values()];
+			return Math.hypot(a[0] - b[0], a[1] - b[1]);
+		};
+		let moved = 0;
+		let spread = 0;
+		let lastMove = 0;
+		f.box.addEventListener("pointerdown", (event) => {
+			if (!flyFree(f) || (event.pointerType === "mouse" && event.button !== 0)) return;
+			if (!held.size) moved = 0;
+			held.set(event.pointerId, [event.clientX, event.clientY]);
+			capture(f.box, event.pointerId);
+			f.glide = [0, 0];
+			f.held = true;
+			spread = held.size > 1 ? gapOf() : 0;
+		});
+		f.box.addEventListener("pointermove", (event) => {
+			const was = held.get(event.pointerId);
+			if (!was) return;
+			const dx = event.clientX - was[0];
+			const dy = event.clientY - was[1];
+			held.set(event.pointerId, [event.clientX, event.clientY]);
+			if (!flyFree(f)) return;
+			const now = performance.now();
+			if (held.size > 1) {
+				const gap = gapOf();
+				if (spread) zoomFly(gap / spread);
+				spread = gap;
+				moved = 99;
+			} else {
+				moved += Math.hypot(dx, dy);
+				if (moved < 6) return;
+				turnFly(f, dx, dy);
+				const dt = Math.max(now - lastMove, 8) / 1000;
+				f.glide = [clamp(0.6 * f.glide[0] + (0.4 * dx) / dt, -3000, 3000), clamp(0.6 * f.glide[1] + (0.4 * dy) / dt, -3000, 3000)];
+				f.loose = true;
+				f.el.classList.add("rnd-fly-played");
+			}
+			lastMove = now;
+			f.touched = now;
+		});
+		const lift = (event: PointerEvent) => {
+			if (!held.delete(event.pointerId)) return;
+			spread = 0;
+			if (held.size) return;
+			f.held = false;
+			f.touched = performance.now();
+			if (f.touched - lastMove > 90 || reducedMotion.matches) f.glide = [0, 0];
+			if (moved >= 6) f.swallow = f.touched;
+		};
+		f.box.addEventListener("pointerup", lift);
+		f.box.addEventListener("pointercancel", lift);
+		f.box.addEventListener(
+			"wheel",
+			(event) => {
+				if (!flyFree(f)) return;
+				event.preventDefault();
+				zoomFly(Math.exp(-event.deltaY * (event.deltaMode ? 16 : 1) * (event.ctrlKey ? 0.012 : 0.0016)));
+			},
+			{ passive: false },
+		);
+		// Safari sends a trackpad pinch as its own event, with no pointers down
+		let pinch = 1;
+		f.box.addEventListener("gesturestart", (event) => {
+			event.preventDefault();
+			pinch = 1;
+		});
+		f.box.addEventListener("gesturechange", (event) => {
+			event.preventDefault();
+			const scale = (event as Event & { scale?: number }).scale ?? 1;
+			if (!held.size) zoomFly(scale / pinch);
+			pinch = scale;
+		});
+	};
+
+	let clockTimer = 0;
+	const stopClock = () => {
+		clearInterval(clockTimer);
+		clockTimer = 0;
+	};
+
+	// the globe as it waits: every city pinned, nothing drawn; keep leaves it the size it has, for the next draw to pull back
+	const restFly = (f: Fly, keep = false) => {
+		stopClock();
+		const origin = sharedOrigin(f.texts);
+		f.caps.textContent = `${origin ? `Dari ${origin} · ` : ""}${f.texts.length} tujuan`;
+		f.main.className = "rnd-fly-main";
+		f.main.removeAttribute("aria-live");
+		f.main.removeAttribute("aria-hidden");
+		f.main.textContent = "Ke mana hari ini?";
+		f.task.replaceChildren();
+		f.more.textContent = "";
+		f.sticker.hidden = true;
+		Object.assign(f, { final: "", home: undefined, flight: undefined, drawn: 0, plane: -1, burst: 0, lines: 0, busy: false, loose: false, glide: [0, 0], dirty: true });
+		// back from a landing the globe is whole again and level, not tipped the way its dome was
+		if (!keep && f.base) {
+			f.radius = f.base;
+			f.view = { lat: 10 * radians, lon: f.view.lon };
+		}
+		setFase(f, "menunggu");
+	};
+
+	const buildFly = (row: Shown) => {
+		const texts = wheelSlices(row).map((j) => row.list.items[j].text);
+		const canvas = h("canvas", { class: "rnd-fly-globe", "aria-hidden": "true" });
+		const caps = h("p", { class: "rnd-fly-caps" });
+		const main = h("p", { class: "rnd-fly-main" });
+		const task = h("p", { class: "rnd-fly-task" });
+		const more = h("p", { class: "rnd-fly-more" });
+		const sticker = h("p", { class: "rnd-fly-sticker", hidden: "" });
+		const fromTag = h("span", { class: "rnd-fly-tag", "aria-hidden": "true" });
+		const toTag = h("span", { class: "rnd-fly-tag rnd-fly-tag-to", "aria-hidden": "true" });
+		const note = h("p", { class: "rnd-fly-note", "aria-hidden": "true" }, "seret aku,", h("br"), "aku bisa diputar!", svg("svg", { viewBox: "0 0 90 62" }, svg("path", { d: "M84 4C82 34 54 50 10 48M28 34L8 48l20 10" })));
+		const box = h("div", { class: "rnd-fly-box" }, canvas, fromTag, toTag, sticker, note);
+		const el = h("div", { class: "rnd-row rnd-fly" }, box, h("div", { class: "rnd-fly-panel" }, caps, main, task, more));
+		const origin = spotOf(sharedOrigin(texts));
+		const f: Fly = {
+			el,
+			box,
+			canvas,
+			ctx: canvas.getContext("2d") as CanvasRenderingContext2D,
+			caps,
+			main,
+			task,
+			more,
+			sticker,
+			fromTag,
+			toTag,
+			texts,
+			pins: pinsOf(texts),
+			width: 0,
+			height: 0,
+			base: 0,
+			radius: 0,
+			view: { lat: 10 * radians, lon: origin ? origin.lon + 6 * radians : 112 * radians },
+			ink: "#111",
+			paper: "#fff",
+			font: "sans-serif",
+			fase: "menunggu",
+			final: "",
+			drawn: 0,
+			plane: -1,
+			burst: 0,
+			lines: 0,
+			busy: false,
+			held: false,
+			loose: false,
+			dirty: true,
+			touched: 0,
+			swallow: -1e4,
+			glide: [0, 0],
+		};
+		el.dataset.pins = String(f.pins.length);
+		fly = f;
+		restFly(f);
+		new ResizeObserver(() => sizeFly(f)).observe(box);
+		holdFly(f);
 		return el;
 	};
 
-	const pinOf = (globe: Globe, text: string) => {
-		const { to } = legsOf(text);
-		return to && globe.pins.find(({ spot, el }) => el.classList.contains("rnd-pin-to") && spot.lat === to.lat && spot.lon === to.lon);
+	// the landed flight in words: the airports and the distance, the route, what to study for how long, and every list
+	// after the second as a line of its own
+	const nameFly = (f: Fly, finals: string[]) => {
+		const { route, minutes } = routeOf(finals[0]);
+		const { from, to } = legsOf(finals[0]);
+		f.caps.textContent = from && to ? `${from.code} → ${to.code} · ${kmOf(from, to).toLocaleString("id-ID")} km` : "Tujuan hari ini";
+		f.main.removeAttribute("aria-hidden");
+		f.main.textContent = unbroken(route);
+		f.task.replaceChildren(...missionOf(minutes, finals[1] ?? ""));
+		f.more.textContent = finals
+			.slice(2)
+			.map((value, i) => (shown[i + 2].list.label ? `${shown[i + 2].list.label}: ${value}` : value))
+			.join(" · ");
+		f.sticker.replaceChildren(h("span", {}, "mendarat di"), h("b", {}, `${to?.name ?? route.split(arrows).at(-1) ?? route}!`));
+		for (const [tag, place] of [[f.fromTag, from], [f.toTag, to]] as const) tag.replaceChildren(...(place ? [h("b", {}, place.code), ` ${place.name}`] : []));
 	};
 
-	// where the globe stops for a route: the middle of its flight, or the place alone
-	const viewFor = (text: string) => {
-		const { from, to } = legsOf(text);
-		return to ? (from ? centreOf([from, to]) : to) : undefined;
+	// the draw: the globe turns east two or three times while the city names run past under it, stops on the picked
+	// route's middle, then grows into its dome as the flight is dotted in and the city's sticker lands
+	const searchFly = async (f: Fly, finals: string[], duration: number, id: number) => {
+		const final = finals[0];
+		const still = reducedMotion.matches;
+		const smooth = (u: number) => u * u * (3 - 2 * u);
+		const origin = sharedOrigin(f.texts);
+		const nameOf = (text: string) => {
+			const parts = routeOf(text).route.split(arrows);
+			return origin && parts.length === 2 ? parts[1] : parts.join(" → ");
+		};
+		f.busy = true;
+		f.glide = [0, 0];
+		setFase(f, "mencari");
+		f.caps.textContent = origin ? `Mencari tujuan dari ${origin}` : "Mencari tujuan";
+		const names = [...new Set(f.texts.map(nameOf))];
+		const count = Math.max(12, Math.round((duration * 1.9) / 130));
+		const reel: string[] = [];
+		for (let i = 0; i < count; i++) {
+			let next = names[randomInt(names.length)];
+			for (let tries = 0; tries < 6 && next === reel[i - 1]; tries++) next = names[randomInt(names.length)];
+			reel.push(next);
+		}
+		reel.push(nameOf(final), names[randomInt(names.length)]);
+		const strip = h("span", { class: "rnd-strip" }, ...reel.map((name) => h("span", {}, name)));
+		f.main.replaceChildren(h("span", { class: "rnd-fly-reel" }, strip));
+		f.main.setAttribute("aria-hidden", "true");
+
+		const { from, to } = legsOf(final);
+		const middle = to ? (from ? centreOf([from, to]) : to) : { lat: (Math.random() - 0.5) * 0.8, lon: Math.random() * 2 * Math.PI };
+		const start = f.view;
+		const size = f.radius;
+		// the view's longitude falls, so the land runs left to right as the Earth turns
+		const lon = middle.lon - 2 * Math.PI * Math.ceil((middle.lon - start.lon + (still ? 0 : 4 * Math.PI)) / (2 * Math.PI));
+		let passed = 0;
+		await frames(still ? 1 : duration * 1.9, (t) => {
+			if (id !== shuffleId) return;
+			const e = easeOut(t);
+			f.view = { lat: start.lat + (middle.lat - start.lat) * e, lon: start.lon + (lon - start.lon) * e };
+			f.radius = size + (f.base - size) * smooth(clamp(t / 0.25, 0, 1));
+			f.lines = still ? 0 : clamp(t / 0.08, 0, 1) * clamp(3.2 * (1 - t) ** 2, 0, 1);
+			strip.style.transform = `translateY(${(-count * e * lineEm).toFixed(3)}em)`;
+			if (Math.round(count * e) !== passed) {
+				passed = Math.round(count * e);
+				tick();
+			}
+			f.dirty = true;
+		});
+		if (id !== shuffleId) return;
+		f.final = final;
+		f.home = frameFor(f, final);
+		f.flight = from && to ? { from, to } : undefined;
+		f.view = { ...middle };
+		f.lines = 0;
+		nameFly(f, finals);
+		setFase(f, "mendarat");
+		thunk(f.main);
+		const home = f.home;
+		if (home)
+			await frames(still ? 1 : 900, (t) => {
+				if (id !== shuffleId) return;
+				const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+				f.radius = f.base + (home.radius - f.base) * e;
+				f.view = { lat: middle.lat + (home.view.lat - middle.lat) * e, lon: middle.lon };
+				f.drawn = clamp((t - 0.35) / 0.65, 0, 1);
+				f.dirty = true;
+			});
+		if (id !== shuffleId) return;
+		f.drawn = 1;
+		f.burst = still ? 1 : 0;
+		f.sticker.hidden = !to;
+		f.busy = false;
+		f.loose = !!f.home;
+		f.touched = 0;
+		f.dirty = true;
+		ding();
+		if (!still)
+			frames(420, (t) => {
+				if (id !== shuffleId || f.fase !== "mendarat") return;
+				f.burst = easeOut(t) + 0.25 * Math.sin(Math.PI * t);
+				f.dirty = true;
+			});
 	};
-	const flightFor = (text: string, progress: number) => {
-		const { from, to } = legsOf(text);
-		return from && to ? { from, to, progress } : undefined;
+
+	// the stub is torn: the plane leaves the origin, and with the countdown on, a clock runs the flight time down.
+	// The clock reads the device's own, so it is right while the page stays open; nothing is kept past a reload.
+	const takeOff = async (id: number) => {
+		const f = fly;
+		if (!f || id !== shuffleId) return;
+		setFase(f, "lepas");
+		f.burst = 0;
+		f.plane = f.flight ? 0 : -1;
+		f.dirty = true;
+		if (f.flight && !reducedMotion.matches)
+			await frames(1400, (t) => {
+				if (id !== shuffleId) return;
+				f.plane = 0.06 * easeOut(t);
+				f.dirty = true;
+			});
+		if (id !== shuffleId) return;
+		if (f.flight) f.plane = 0.06;
+		f.dirty = true;
+		const { route, minutes } = routeOf(f.final);
+		if (!state.hitung || !minutes) return;
+		const total = minutes * 60000;
+		const end = Date.now() + total;
+		f.caps.textContent = `${unbroken(route)} · sisa waktu belajar${passFinals[1] ? ` ${passFinals[1]}` : ""}`;
+		f.main.className = "rnd-fly-main rnd-fly-clock";
+		f.main.setAttribute("aria-live", "off");
+		f.task.replaceChildren();
+		f.more.textContent = "";
+		setFase(f, "terbang");
+		const beat = () => {
+			if (id !== shuffleId || fly !== f) return stopClock();
+			const left = Math.max(0, end - Date.now());
+			const text = clockText(Math.ceil(left / 1000));
+			if (f.main.textContent !== text) {
+				f.main.textContent = text;
+				if (f.flight) f.plane = 0.06 + 0.94 * (1 - left / total);
+				f.dirty = true;
+			}
+			if (left) return;
+			stopClock();
+			ding();
+		};
+		stopClock();
+		beat();
+		clockTimer = window.setInterval(beat, 250);
 	};
-	// close enough that the flight spans most of the globe: Jakarta → Bali at 2.5×, Jakarta → Bangkok about 2.3×, Tokyo whole
-	const zoomFor = (text: string) => {
-		const { from, to } = legsOf(text);
-		if (!to) return 1;
-		if (!from) return 2;
-		const angle = Math.acos(clamp(vectorOf(from).reduce((sum, n, k) => sum + n * vectorOf(to)[k], 0), -1, 1));
-		return clamp(0.42 / Math.max(Math.sin(angle / 2), 1e-3), 1, 2.5);
+
+	// the editor's preview: the sample route landed, on a small globe that zooms in on a short flight as a lens would
+	const previewFly = (rows: Shown[]) => {
+		const sample = sampleOf(rows[0]);
+		const { route, minutes } = routeOf(sample);
+		const { from, to } = legsOf(sample);
+		const canvas = h("canvas", { class: "rnd-p-globe", width: "360", height: "360" });
+		const el = h(
+			"div",
+			{ class: "rnd-p-rows rnd-p-fly" },
+			canvas,
+			h(
+				"div",
+				{ class: "rnd-p-fly-text" },
+				h("span", { class: "rnd-p-caps" }, from && to ? `${from.code} → ${to.code} · ${kmOf(from, to).toLocaleString("id-ID")} km` : "Tujuan hari ini"),
+				h("span", { class: "rnd-p-value" }, unbroken(route)),
+				h("span", { class: "rnd-p-tugas" }, ...missionOf(minutes, rows[1] ? sampleOf(rows[1]) : "")),
+				...(state.hitung && minutes ? [h("span", { class: "rnd-p-clock" }, clockText(minutes * 60))] : []),
+			),
+		);
+		const paint = () => {
+			const ctx = canvas.getContext("2d");
+			if (!ctx) return;
+			const style = getComputedStyle(previewEl);
+			ctx.setTransform(2, 0, 0, 2, 0, 0);
+			paintGlobe(ctx, {
+				width: 180,
+				height: 180,
+				cx: 90,
+				cy: 90,
+				radius: 86 * (from && to ? clamp(0.42 / Math.max(Math.sin(angleOf(from, to) / 2), 1e-3), 1, 2.5) : 1),
+				view: to ? (from ? centreOf([from, to]) : to) : { lat: 10 * radians, lon: 112 * radians },
+				colour: state.bola === "warna",
+				ink: style.color,
+				paper: style.backgroundColor,
+				font: style.fontFamily,
+				pins: pinsOf(wheelSlices(rows[0]).map((j) => rows[0].list.items[j].text)),
+				flight: from && to ? { from, to } : undefined,
+				drawn: 1,
+				plane: -1,
+				burst: 0,
+				lines: 0,
+				landed: true,
+				names: false,
+			});
+		};
+		return { el, paint };
 	};
 
 	// a long route wraps at its arrow, never inside a place name: "Kuala Lumpur" stays on one line
@@ -1535,13 +2260,23 @@ const themes = [
 		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
 		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
-		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}`;
+		// the flight screen has no rows to place: its head and foot sit as the theme's own placement has them, with the rule
+		const flight = state.bentuk === "bumi";
+		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${flight ? tataDefault(state.tema) : state.tata}${flight || state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}${flight ? " rnd-fly-stage" : ""}`;
+		cue.textContent = "Ketuk atau tekan spasi untuk mengacak";
+		(document.getElementById("rnd-layout-note") as HTMLSpanElement).textContent = flight ? "Geser judul ke mana saja" : "Geser judul dan tiap baris ke mana saja";
+		stopClock();
+		fly = undefined;
+		passFinals = [];
+		passTorn = false;
+		passOpen.hidden = true;
+		closePass(true);
 		rowsEl.replaceChildren(
-			...shown.map((row, i) => {
+			...(flight ? [shown[0]] : shown).map((row, i) => {
+				if (flight) return buildFly(row);
 				const { list } = row;
 				const roda = i === 0 && state.bentuk !== "baris";
-				const bumi = roda && state.bentuk === "bumi";
-				const el = h("div", { class: `rnd-row rnd-size-${list.size}${roda ? " rnd-roda" : ""}${bumi ? " rnd-bumi" : ""}`, "data-pos": String(state.lists.indexOf(list)) });
+				const el = h("div", { class: `rnd-row rnd-size-${list.size}${roda ? " rnd-roda" : ""}`, "data-pos": String(state.lists.indexOf(list)) });
 				el.style.color = textColours[list.colour]?.value ?? "";
 				const text = h("div", { class: "rnd-roda-text" });
 				if (list.label) text.append(h("p", { class: "rnd-label" }, list.label));
@@ -1549,14 +2284,7 @@ const themes = [
 				if (roda) {
 					wheelTurn = 0;
 					text.append(h("p", { class: "rnd-tugas" }, "\u00a0"));
-					const texts = wheelSlices(row).map((j) => list.items[j].text);
-					el.append(h("div", { class: `rnd-wheel${bumi ? " rnd-globe" : ""}` }, buildWheel(texts), ...(bumi ? [buildGlobe(texts)] : [])));
-					if (bumi) reveal(el, 0);
-				}
-				if (i === 0) {
-					passFinals = [];
-					passOpen.hidden = true;
-					closePass(true);
+					el.append(h("div", { class: "rnd-wheel" }, buildWheel(wheelSlices(row).map((j) => list.items[j].text))));
 				}
 				// a plain row keeps its old markup: label and value straight in the row
 				el.append(...(roda ? [text] : text.childNodes));
@@ -1572,6 +2300,7 @@ const themes = [
 	};
 
 	const showProgress = () => {
+		if (fly) return void (progressEl.textContent = `${stage.dataset.state === "done" ? 1 : 0} dari 1`);
 		const landed = rowElements().filter((el) => el.dataset.value !== undefined).length;
 		progressEl.textContent = landed || stage.dataset.state === "shuffling" ? `${landed} dari ${shown.length}` : `${shown.length} daftar`;
 	};
@@ -1627,7 +2356,8 @@ const themes = [
 	}
 	document.body.append(fontProbe);
 
-	const resetRows = () => {
+	const resetRows = (keep = false) => {
+		if (fly) restFly(fly, keep);
 		for (const el of rowElements()) {
 			el.classList.remove("rnd-landed", "rnd-rolling", "rnd-settled", "rnd-spinning");
 			valueOf(el).style.transform = "";
@@ -1637,15 +2367,6 @@ const themes = [
 			const task = el.querySelector<HTMLElement>(".rnd-tugas");
 			if (task) task.textContent = "\u00a0";
 			el.querySelector(".rnd-slice-win")?.classList.remove("rnd-slice-win");
-			const globeEl = el.querySelector(".rnd-globe-svg");
-			const globe = globeEl && globes.get(globeEl);
-			if (globe) {
-				for (const { el: pin } of globe.pins) {
-					pin.classList.remove("rnd-pin-win");
-					if (pin.classList.contains("rnd-pin-to")) pin.setAttribute("r", "2.8");
-				}
-				globe.draw(globe.view);
-			}
 			delete el.dataset.value;
 		}
 	};
@@ -1687,7 +2408,8 @@ const themes = [
 		new Promise<void>((resolve) => {
 			const start = performance.now();
 			const frame = (now: number) => {
-				const t = Math.min((now - start) / duration, 1);
+				// a frame's time can lie before the call that asked for it
+				const t = clamp((now - start) / duration, 0, 1);
 				step(t);
 				if (t < 1) requestAnimationFrame(frame);
 				else resolve();
@@ -1819,95 +2541,6 @@ const themes = [
 		if (await turnWheel(el, slices, index, duration, id)) land(el, final);
 	};
 
-	// bumi: the wheel shrinks away and the globe grows in its place (shown 0 → 1), or back again
-	const reveal = (el: HTMLElement, shown: number) => {
-		const wheel = el.querySelector(".rnd-wheel > svg:not(.rnd-globe-svg)") as SVGSVGElement | null;
-		const globe = el.querySelector(".rnd-globe-svg") as SVGSVGElement | null;
-		if (!wheel || !globe) return;
-		el.dataset.globe = shown >= 1 ? "shown" : shown <= 0 ? "hidden" : "turning";
-		// the wheel's names go first, then the slices give way to the dots inside the same rim
-		const names = clamp(1 - shown / 0.3, 0, 1);
-		const dots = clamp((shown - 0.3) / 0.7, 0, 1);
-		wheel.querySelectorAll<SVGTextElement>("text").forEach((text) => (text.style.opacity = names < 1 ? names.toFixed(3) : ""));
-		wheel.style.opacity = (1 - dots).toFixed(3);
-		wheel.style.visibility = shown >= 1 ? "hidden" : "";
-		globe.style.opacity = dots.toFixed(3);
-		globe.style.visibility = shown <= 0 ? "hidden" : "";
-	};
-	const swap = (el: HTMLElement, from: number, to: number, ms: number, id: number) =>
-		reducedMotion.matches ? reveal(el, to) : frames(ms, (t) => id === shuffleId && reveal(el, from + (to - from) * (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)));
-
-	// bumi: the wheel picks the route, then gives way to the globe, which rolls a turn eastward to the middle of the route
-	// (zooming in to fit it), flies the great circle and drops the destination pin. A route with no known place still
-	// lands, with the globe stopped anywhere.
-	const spinGlobe = async (el: HTMLElement, slices: number[], index: number, final: string, duration: number, id: number) => {
-		const globe = globes.get(el.querySelector(".rnd-globe-svg") as Element) as Globe;
-		const still = reducedMotion.matches;
-		el.classList.remove("rnd-landed", "rnd-settled");
-		el.classList.add("rnd-spinning");
-		if (el.dataset.globe !== "hidden") await swap(el, 1, 0, 320, id);
-		if (id !== shuffleId || !(await turnWheel(el, slices, index, duration, id))) return;
-		valueOf(el).textContent = unbroken(routeOf(final).route);
-		el.classList.remove("rnd-wait");
-		if (!still) await sleep(380);
-		await swap(el, 0, 1, 620, id);
-		if (id !== shuffleId) return;
-		const from = globe.view;
-		const target = viewFor(final) ?? { lat: (Math.random() - 0.5) * 0.8, lon: Math.random() * 2 * Math.PI };
-		// the view's longitude falls, so the land runs left to right as the Earth turns
-		const lon = target.lon - 2 * Math.PI * Math.ceil((target.lon - from.lon + (still ? 0 : 2 * Math.PI)) / (2 * Math.PI));
-		const step = 24 * radians;
-		let passed = Math.floor(from.lon / step);
-		// out to the whole globe while it gathers speed, then in on the flight as it slows
-		const zoomFrom = globe.zoom;
-		const zoomTo = zoomFor(final);
-		const smooth = (u: number) => u * u * (3 - 2 * u);
-		const { from: start, to: end } = legsOf(final);
-		const others = globe.pins.filter(({ spot }) => ![start, end].some((place) => place && place.lat === spot.lat && place.lon === spot.lon));
-		for (const pin of globe.pins) pin.el.style.opacity = "";
-		await frames(still ? 1 : duration * 1.2, (t) => {
-			if (id !== shuffleId) return;
-			for (const pin of others) pin.el.style.opacity = (1 - 0.7 * smooth(clamp((t - 0.6) / 0.4, 0, 1))).toFixed(2);
-			const e = easeOut(t);
-			const view = { lat: from.lat + (target.lat - from.lat) * e, lon: from.lon + (lon - from.lon) * e };
-			const zoom = t < 0.25 ? zoomFrom + (1 - zoomFrom) * smooth(t / 0.25) : t > 0.5 ? 1 + (zoomTo - 1) * smooth((t - 0.5) / 0.5) : 1;
-			globe.draw(view, undefined, still ? zoomTo : zoom);
-			if (Math.floor(view.lon / step) !== passed) {
-				passed = Math.floor(view.lon / step);
-				tick();
-			}
-		});
-		if (id !== shuffleId) return;
-		const view = { lat: target.lat, lon: lon % (2 * Math.PI) };
-		const flight = flightFor(final, 0);
-		if (flight && !still)
-			await frames(duration * 0.5, (t) => {
-				if (id === shuffleId) globe.draw(view, { ...flight, progress: smooth(t) });
-			});
-		if (id !== shuffleId) return;
-		for (const pin of others) pin.el.style.opacity = "0.3";
-		globe.draw(view, flight && { ...flight, progress: 1 });
-		land(el, final);
-		const pin = pinOf(globe, final);
-		if (pin) {
-			pin.el.classList.add("rnd-pin-win");
-			if (!still) dropPin(pin.el);
-			else pin.el.setAttribute("r", "5.5");
-		}
-	};
-
-	// the pin swells past its size and settles, and a ring runs out from it and fades
-	const dropPin = async (pin: SVGCircleElement) => {
-		const ring = svg("circle", { class: "rnd-pin-ring", cx: pin.getAttribute("cx") ?? "0", cy: pin.getAttribute("cy") ?? "0", r: "5" });
-		pin.after(ring);
-		await frames(700, (t) => {
-			pin.setAttribute("r", (2.8 + 2.7 * easeOut(Math.min(t / 0.6, 1)) + 3 * Math.sin(Math.PI * Math.min(t / 0.6, 1)) * (1 - t)).toFixed(2));
-			ring.setAttribute("r", (5 + 22 * easeOut(t)).toFixed(1));
-			ring.style.opacity = (1 - t).toFixed(2);
-		});
-		ring.remove();
-	};
-
 	// the pointer hops twice with the landing pop: up 7, back, up 2.5, back
 	const bouncePointer = (pointer: SVGPathElement) =>
 		frames(520, (t) => {
@@ -1919,6 +2552,8 @@ const themes = [
 	// time as the mission, every other list as a field, and the affiliate code on the stub. Seat, gate and flight number
 	// are drawn once for each spin, so the pass reads the same each time it opens.
 	let passFinals: string[] = [];
+	// torn once a spin: the stub comes off, and with it the flight leaves
+	let passTorn = false;
 	let passTicket: { now: Date; seat: string; gate: string; flight: string } | undefined;
 	const planeIcon = () =>
 		svg(
@@ -1962,10 +2597,19 @@ const themes = [
 		const boarding = new Date(Math.ceil((now.getTime() + 20 * 60000) / 300000) * 300000);
 		const field = (label: string, value: string) => h("div", {}, h("dt", {}, label), h("dd", {}, value));
 		const [subject, ...others] = shown.slice(1).map((row, i) => [row.list.label || `Daftar ${i + 2}`, passFinals[i + 1] ?? ""] as const);
+		const stub = h(
+			"div",
+			{ class: "rnd-pass-stub", role: "button", tabindex: "0", "data-act": "tear", "aria-label": "Sobek tiket untuk lepas landas" },
+			h("dl", { class: "rnd-pass-fields" }, field("Penerbangan", flight), field("Kursi", seat), field("Gate", gate)),
+			barcode(`${route}${flight}${seat}`),
+			state.kode ? h("p", { class: "rnd-pass-kode" }, h("span", {}, "Pakai kode"), " ", h("strong", {}, state.kode)) : "",
+			h("p", { class: "rnd-pass-tear" }, "Sobek untuk terbang"),
+		);
+		holdStub(stub);
 		passEl.replaceChildren(
 			h(
 				"div",
-				{ class: "rnd-pass-card", role: "dialog", "aria-label": "Boarding pass" },
+				{ class: `rnd-pass-card${passTorn ? " rnd-pass-torn" : ""}`, role: "dialog", "aria-label": "Boarding pass" },
 				h(
 					"div",
 					{ class: "rnd-pass-main" },
@@ -1991,13 +2635,7 @@ const themes = [
 					),
 					others.length ? h("dl", { class: "rnd-pass-fields rnd-pass-lists" }, ...others.map(([label, value]) => field(label, value))) : "",
 				),
-				h(
-					"div",
-					{ class: "rnd-pass-stub" },
-					h("dl", { class: "rnd-pass-fields" }, field("Penerbangan", flight), field("Kursi", seat), field("Gate", gate)),
-					barcode(`${route}${flight}${seat}`),
-					state.kode ? h("p", { class: "rnd-pass-kode" }, h("span", {}, "Pakai kode"), " ", h("strong", {}, state.kode)) : "",
-				),
+				...(passTorn ? [] : [stub, h("p", { class: "rnd-pass-hint", "aria-hidden": "true" }, "sobek di sini!")]),
 			),
 			h("button", { type: "button", class: "rnd-pass-close", "data-act": "pass-close" }, "Tutup"),
 		);
@@ -2022,12 +2660,13 @@ const themes = [
 		const id = ++passAnimation;
 		if (reducedMotion.matches) {
 			movePass(1);
-			passEl.querySelector<HTMLButtonElement>(".rnd-pass-close")?.focus({ preventScroll: true });
+			passEl.querySelector<HTMLElement>(".rnd-pass-stub, .rnd-pass-close")?.focus({ preventScroll: true });
 			return;
 		}
 		await frames(650, (t) => id === passAnimation && movePass(1 - (1 - t) ** 3 + Math.sin(Math.PI * t) * 0.03));
 		if (id === passAnimation) movePass(1);
-		passEl.querySelector<HTMLButtonElement>(".rnd-pass-close")?.focus({ preventScroll: true });
+		// the stub takes the focus, so the key that drew the flight tears its ticket next
+		passEl.querySelector<HTMLElement>(".rnd-pass-stub, .rnd-pass-close")?.focus({ preventScroll: true });
 	};
 	const closePass = async (now = false) => {
 		if (passEl.hidden) return;
@@ -2036,6 +2675,98 @@ const themes = [
 		if (id !== passAnimation) return;
 		passEl.hidden = true;
 		passEl.replaceChildren();
+	};
+
+	// the stub follows the finger that holds it, and comes off once pulled far enough or let go
+	const holdStub = (stub: HTMLElement) => {
+		let from: [number, number] | null = null;
+		stub.addEventListener("pointerdown", (event) => {
+			if (passTorn) return;
+			from = [event.clientX, event.clientY];
+			capture(stub, event.pointerId);
+			stub.classList.add("rnd-pass-held");
+		});
+		stub.addEventListener("pointermove", (event) => {
+			if (!from || passTorn) return;
+			const dx = event.clientX - from[0];
+			const dy = event.clientY - from[1];
+			stub.style.transform = `translate(${(dx * 0.35).toFixed(1)}px, ${(dy * 0.35).toFixed(1)}px) rotate(${(3 + clamp((dx + dy) / 12, -6, 16)).toFixed(1)}deg)`;
+			if (Math.hypot(dx, dy) > 90) tearPass();
+		});
+		const drop = () => {
+			from = null;
+			if (passTorn) return;
+			stub.classList.remove("rnd-pass-held");
+			stub.style.transform = "";
+		};
+		stub.addEventListener("pointerup", drop);
+		stub.addEventListener("pointercancel", drop);
+	};
+
+	const rip = () => {
+		if (!state.suara) return;
+		audio ??= new AudioContext();
+		const length = Math.floor(audio.sampleRate * 0.22);
+		const buffer = audio.createBuffer(1, length, audio.sampleRate);
+		const data = buffer.getChannelData(0);
+		for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2 * (i % 90 < 45 ? 1 : 0.35);
+		const source = audio.createBufferSource();
+		const gain = audio.createGain();
+		source.buffer = buffer;
+		gain.gain.value = 0.25;
+		source.connect(gain).connect(audio.destination);
+		source.start();
+	};
+
+	// clouds rush across the whole screen, right to left, as the ground falls away at take-off
+	const clouds = () => {
+		const layer = h("div", { class: "rnd-clouds", "aria-hidden": "true" });
+		const puffs = [
+			[4, 0, 1.5],
+			[30, 0.12, 1],
+			[58, 0.04, 1.8],
+			[18, 0.3, 1.2],
+			[70, 0.26, 1.1],
+			[44, 0.42, 1.6],
+			[82, 0.5, 1.3],
+		].map(([top, delay, size]) => {
+			const el = svg(
+				"svg",
+				{ viewBox: "0 0 330 90", style: `top: ${top}%; width: ${(size * 22).toFixed(0)}vmax` },
+				svg("path", { d: "M30 80a22 22 0 0 1 4-43.6a34 34 0 0 1 62-12a40 40 0 0 1 70 22a17 17 0 0 1-4 33.6z" }),
+				svg("path", { d: "M196 30h110M212 50h118M196 70h78" }),
+			);
+			layer.append(el);
+			return { el, delay };
+		});
+		stage.append(layer);
+		frames(1500, (t) => {
+			for (const { el, delay } of puffs) el.style.transform = `translateX(${(110 - 250 * clamp((t - delay) / 0.5, 0, 1)).toFixed(1)}vw)`;
+		}).then(() => layer.remove());
+	};
+
+	// tearing the stub off is the lock-in: it drops away, clouds cross the screen, the pass leaves and the flight starts
+	const tearPass = async () => {
+		const stub = passEl.querySelector<HTMLElement>(".rnd-pass-stub");
+		if (passTorn || passEl.hidden || !stub) return;
+		passTorn = true;
+		const id = shuffleId;
+		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
+		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
+		passEl.querySelector(".rnd-pass-hint")?.remove();
+		rip();
+		if (!reducedMotion.matches) {
+			clouds();
+			await frames(520, (t) => {
+				stub.style.transform = `translate(${(70 * t).toFixed(1)}px, ${(280 * t * t).toFixed(1)}px) rotate(${(3 + 26 * t).toFixed(1)}deg)`;
+				stub.style.opacity = (1 - clamp((t - 0.6) / 0.4, 0, 1)).toFixed(2);
+			});
+			await sleep(240);
+		}
+		stub.remove();
+		if (id !== shuffleId) return;
+		await closePass();
+		takeOff(id);
 	};
 
 	const confetti = () => {
@@ -2112,22 +2843,23 @@ const themes = [
 		const spin = state.bentuk !== "baris" ? wheelPick(shown[0]) : -1;
 		if (spin >= 0) finals[0] = expand(shown[0].list.items[spin].text);
 		stage.dataset.state = "shuffling";
-		cue.hidden = true;
+		// the flight screen says what it is doing while the globe turns
+		cue.hidden = !fly;
 		actions.hidden = true;
 		passFinals = [];
+		passTorn = false;
 		passOpen.hidden = true;
 		closePass(true);
-		resetRows();
+		resetRows(true);
 		showProgress();
 		const gulir = state.gaya === "gulir" && !reducedMotion.matches;
 		const rollOne = gulir ? rollStrip : roll;
 		const roller = (el: HTMLElement, row: Shown, final: string, duration: number, id: number) =>
 			row !== shown[0] || spin < 0
 				? rollOne(el, row, final, duration, id)
-				: state.bentuk === "bumi"
-					? spinGlobe(el, wheelSlices(row), spin, final, duration, id)
-					: spinWheel(el, wheelSlices(row), spin, final, duration, id);
-		if (state.mode === "bareng") {
+				: spinWheel(el, wheelSlices(row), spin, final, duration, id);
+		if (fly) await searchFly(fly, finals, durationOf(shown[0].list), id);
+		else if (state.mode === "bareng") {
 			await Promise.all(elements.map((el, i) => roller(el, shown[i], finals[i], durationOf(shown[i].list) * (1 + 0.6 * i), id)));
 		} else {
 			for (const [i, el] of elements.entries()) {
@@ -2145,11 +2877,13 @@ const themes = [
 		passTicket = undefined;
 		passOpen.hidden = !passFinals.length;
 		stage.dataset.state = "done";
+		cue.hidden = true;
 		actions.hidden = false;
+		showProgress();
 		if (fitLate) fitRows();
-		if (gulir) confetti();
-		// a flight lands, the pin drops, then its boarding pass slides up by itself; B or the button brings it back once closed
-		if (state.bentuk === "bumi" && passFinals.length && taskOf(passFinals[0])) {
+		if (gulir || fly) confetti();
+		// a flight lands, its sticker pops, then its boarding pass slides up by itself; B or the button brings it back once closed
+		if (fly && passFinals.length && taskOf(passFinals[0])) {
 			await sleep(reducedMotion.matches ? 400 : 1700);
 			if (id === shuffleId && passShownFor !== id && !stage.hidden && stage.dataset.state === "done" && stage.dataset.mode !== "layout") openPass();
 		}
@@ -2172,6 +2906,13 @@ const themes = [
 			shuffleId++;
 			stage.dataset.mode = "layout";
 			stage.dataset.state = "idle";
+			// the flight goes back to waiting, and its ticket with it
+			if (fly) {
+				restFly(fly);
+				showProgress();
+				passFinals = [];
+				passOpen.hidden = true;
+			}
 			for (const [i, el] of rowElements().entries()) {
 				el.classList.remove("rnd-wait", "rnd-rolling", "rnd-landed");
 				showValue(el, el.dataset.value ?? sampleOf(shown[i]));
@@ -2280,6 +3021,7 @@ const themes = [
 	const hide = () => {
 		if (stage.hidden) return;
 		shuffleId++;
+		stopClock();
 		setLayoutMode(false);
 		clearTimeout(idleTimer);
 		delete stage.dataset.idle;
@@ -2401,8 +3143,13 @@ const themes = [
 	stage.addEventListener("click", (event) => {
 		const target = event.target as HTMLElement;
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
-		if (act === "pass") openPass();
-		else if (act === "pass-close" || (!passEl.hidden && target.closest("#rnd-pass"))) closePass();
+		// the click that ends a drag of the globe is not a tap
+		if (fly && performance.now() - fly.swallow < 400) return;
+		if (act === "tear") tearPass();
+		else if (act === "pass") openPass();
+		else if (act === "pass-close" || (!passEl.hidden && target.closest("#rnd-pass") && !target.closest(".rnd-pass-card"))) closePass();
+		// a tap on the ticket itself neither closes it nor draws again
+		else if (!passEl.hidden && target.closest("#rnd-pass")) return;
 		else if (act === "back") hide();
 		else if (act === "layout") setLayoutMode(true);
 		else if (act === "layout-done") leaveLayout();
@@ -2412,7 +3159,9 @@ const themes = [
 			place(titleEl, null);
 			for (const el of rowElements()) place(el, null);
 			history.replaceState(null, "", linkFor(true));
-		} else if (stage.dataset.mode !== "layout" && (act === "shuffle" || !target.closest(".rnd-actions"))) shuffle();
+		}
+		// while the countdown runs the screen is for playing with the globe: only the button or the keyboard draws again
+		else if (stage.dataset.mode !== "layout" && (act === "shuffle" || (!target.closest(".rnd-actions") && fly?.fase !== "terbang"))) shuffle();
 	});
 
 	document.addEventListener("keydown", (event) => {
@@ -2434,7 +3183,16 @@ const themes = [
 			if (event.key === "Escape" || event.key === "b" || event.key === "B") {
 				event.preventDefault();
 				closePass();
+			} else if ((event.key === " " || event.key === "Enter") && !target.closest(".rnd-pass-close")) {
+				event.preventDefault();
+				tearPass();
 			}
+		} else if (fly && !layout && ["+", "=", "-", "_"].includes(event.key)) zoomFly(event.key === "-" || event.key === "_" ? 0.8 : 1.25);
+		else if (fly && !layout && event.key.startsWith("Arrow") && flyFree(fly)) {
+			event.preventDefault();
+			turnFly(fly, event.key === "ArrowLeft" ? 60 : event.key === "ArrowRight" ? -60 : 0, event.key === "ArrowUp" ? 60 : event.key === "ArrowDown" ? -60 : 0);
+			fly.loose = true;
+			fly.touched = performance.now();
 		} else if ((event.key === "b" || event.key === "B") && !passOpen.hidden && stage.dataset.state === "done" && !layout) openPass();
 		else if (event.key === "Escape") {
 			if (layout) leaveLayout();
@@ -4860,118 +5618,6 @@ const themes = [
 		stroke-linejoin: round;
 	}
 
-	/* bumi: land in dots over a tinted sea; the flight and the landed pin take the pointer's colour */
-	:global(.rnd-ocean) {
-		fill: color-mix(in srgb, var(--rnd-slice-tint, var(--rnd-tint)) 16%, transparent);
-	}
-
-	:global(.rnd-land) {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.7;
-		stroke-linecap: round;
-		opacity: 0.78;
-	}
-
-	:global(.rnd-land-limb) {
-		stroke-width: 1.2;
-		opacity: 0.4;
-	}
-
-	:global(.rnd-globe-svg .rnd-rim) {
-		stroke-width: 2.5;
-	}
-
-	:global(.rnd-pin) {
-		fill: var(--rnd-bg, #fff);
-		stroke: currentColor;
-		stroke-width: 1.4;
-	}
-
-	:global(.rnd-pin-from) {
-		fill: currentColor;
-	}
-
-	:global(.rnd-pin.rnd-pin-win) {
-		fill: var(--rnd-tint);
-		stroke-width: 2;
-	}
-
-	:global(.rnd-pin-ring) {
-		fill: none;
-		stroke: var(--rnd-tint);
-		stroke-width: 2;
-	}
-
-	/* the flight is a dotted line, as a route is drawn on a map */
-	:global(.rnd-flight) {
-		fill: none;
-		stroke: var(--rnd-tint);
-		stroke-width: 2.6;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-		stroke-dasharray: 0.1 5.4;
-	}
-
-	:global(.rnd-place) {
-		fill: currentColor;
-		stroke: var(--rnd-bg, #fff);
-		stroke-width: 3.2;
-		stroke-linejoin: round;
-		paint-order: stroke;
-		font-size: 9px;
-		font-weight: 700;
-	}
-
-	:global(.rnd-place-to) {
-		font-size: 11px;
-	}
-
-	/* Berwarna: full-strength land, and a white flight ringed in navy so it reads on the sea and on every continent */
-	:global(.rnd-land.rnd-land-warna) {
-		opacity: 1;
-	}
-
-	:global(.rnd-haze),
-	:global(.rnd-shade) {
-		pointer-events: none;
-	}
-
-	:global(.rnd-globe-warna .rnd-flight) {
-		stroke: #fff;
-		stroke-width: 2.8;
-	}
-
-	:global(.rnd-globe-warna .rnd-flight-under) {
-		stroke: #0b2a66;
-		stroke-width: 4.8;
-	}
-
-	:global(.rnd-globe-warna .rnd-plane) {
-		fill: #fff;
-		stroke: #0b2a66;
-	}
-
-	:global(.rnd-globe-warna .rnd-pin) {
-		fill: #fff;
-		stroke: #0b2a66;
-	}
-
-	:global(.rnd-globe-warna .rnd-pin-from) {
-		fill: #0b2a66;
-		stroke: #fff;
-	}
-
-	:global(.rnd-globe-warna .rnd-pin.rnd-pin-win) {
-		fill: #ff5d73;
-		stroke: #fff;
-	}
-
-	:global(.rnd-globe-warna .rnd-pin-ring) {
-		stroke: #fff;
-	}
-
-	/* bumi: the wheel and the globe share one square; the script crossfades them */
 	:global(.rnd-font-probe) {
 		position: fixed;
 		top: 0;
@@ -4983,15 +5629,6 @@ const themes = [
 	:global(.rnd-font-probe span) {
 		display: inline-block;
 	}
-	.rnd-rows :global(.rnd-globe) {
-		position: relative;
-	}
-
-	.rnd-rows :global(.rnd-globe > svg) {
-		position: absolute;
-		inset: 0;
-	}
-
 	/* the boarding pass: a paper ticket over the screen, banded in the theme's colour, with a torn-off stub */
 	.rnd-pass {
 		--rnd-pass-band: #111;
@@ -5030,16 +5667,22 @@ const themes = [
 		--rnd-pass-accent: #b84c00;
 	}
 
+	/* two stickers side by side: the ticket and its stub, each with its own ink edge, so the stub can come away */
 	.rnd-pass :global(.rnd-pass-card) {
+		position: relative;
 		display: flex;
 		flex: none;
-		width: min(92vw, 60rem);
-		border-radius: 1.2rem;
-		background: #fff;
+		width: min(90vw, 60rem);
 		color: #141414;
-		box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
-		overflow: hidden;
 		will-change: transform;
+	}
+
+	.rnd-pass :global(.rnd-pass-main),
+	.rnd-pass :global(.rnd-pass-stub) {
+		border: 3px solid #111;
+		border-radius: 1.1rem;
+		background: #fff;
+		box-shadow: 7px 7px 0 #111;
 	}
 
 	.rnd-pass :global(.rnd-pass-main) {
@@ -5049,6 +5692,7 @@ const themes = [
 		flex-direction: column;
 		gap: clamp(0.6rem, 2.2vh, 1.4rem);
 		padding-bottom: clamp(0.9rem, 3vh, 1.8rem);
+		overflow: hidden;
 	}
 
 	.rnd-pass :global(.rnd-pass-band) {
@@ -5161,9 +5805,10 @@ const themes = [
 	.rnd-pass :global(.rnd-pass-mission) {
 		margin: 0 clamp(1rem, 3vw, 2rem);
 		padding: 0.7rem 1rem;
+		border: 2.5px solid #111;
 		border-radius: 0.7rem;
-		background: color-mix(in srgb, var(--rnd-pass-band) 10%, #fff);
-		color: var(--rnd-pass-accent);
+		background: #fff04d;
+		color: #111;
 		font-size: clamp(1.1rem, 2.4vw, 1.8rem);
 		font-weight: 900;
 		text-wrap: balance;
@@ -5176,7 +5821,7 @@ const themes = [
 	.rnd-pass :global(.rnd-pass-subject) {
 		margin-top: 0.45rem !important;
 		padding-top: 0.45rem;
-		border-top: 1px solid color-mix(in srgb, var(--rnd-pass-band) 25%, transparent);
+		border-top: 1.5px solid rgb(17 17 17 / 0.3);
 		color: #1a1a1a;
 	}
 
@@ -5197,8 +5842,52 @@ const themes = [
 		justify-content: space-between;
 		gap: 1rem;
 		width: clamp(11rem, 22vw, 15rem);
-		padding: 3.6rem 0 1.4rem;
-		border-left: 2px dashed #c9c9c9;
+		margin-left: -3px;
+		padding: 1.6rem 0 1.2rem;
+		border-left-style: dashed;
+		transform: rotate(3deg);
+		transform-origin: 0 0;
+		transition: transform 0.25s;
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.rnd-pass :global(.rnd-pass-stub:focus-visible) {
+		outline: 3px solid currentColor;
+		outline-offset: 5px;
+	}
+
+	.rnd-pass :global(.rnd-pass-held) {
+		transition: none;
+		cursor: grabbing;
+	}
+
+	.rnd-pass :global(.rnd-pass-tear) {
+		margin: 0 1.2rem;
+		font-size: 0.66rem;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.rnd-pass :global(.rnd-pass-hint) {
+		position: absolute;
+		top: -2.7rem;
+		right: clamp(8rem, 17vw, 12rem);
+		margin: 0;
+		padding: 0.12em 0.7em 0.2em;
+		border: 3px solid #111;
+		border-radius: 0.5em;
+		background: #ff6fb5;
+		box-shadow: 4px 4px 0 #111;
+		color: #111;
+		font-family: Caveat, cursive;
+		font-size: 1.7rem;
+		font-weight: 700;
+		line-height: 1.1;
+		white-space: nowrap;
+		transform: rotate(-4deg);
+		pointer-events: none;
 	}
 
 	.rnd-pass :global(.rnd-pass-stub .rnd-pass-fields) {
@@ -5266,9 +5955,22 @@ const themes = [
 			flex-wrap: wrap;
 			align-items: center;
 			width: auto;
+			margin: -3px 0 0;
 			padding: 1rem 0;
-			border-left: 0;
-			border-top: 2px dashed #c9c9c9;
+			border-left-style: solid;
+			border-top-style: dashed;
+			transform: rotate(-1.5deg);
+		}
+
+		.rnd-pass :global(.rnd-pass-tear) {
+			flex: 1 1 100%;
+			text-align: center;
+		}
+
+		.rnd-pass :global(.rnd-pass-hint) {
+			top: auto;
+			right: 1.2rem;
+			bottom: -2.9rem;
 		}
 
 		.rnd-pass :global(.rnd-pass-stub .rnd-pass-fields) {
@@ -5279,16 +5981,6 @@ const themes = [
 			flex: 1;
 			height: 2.6rem;
 		}
-	}
-
-	/* the bar never gives way to a tall wheel row: the screen overflows instead, and fitRows shrinks the rows */
-
-	:global(.rnd-plane) {
-		fill: var(--rnd-tint);
-		stroke: var(--rnd-bg, #fff);
-		stroke-width: 1.6;
-		stroke-linejoin: round;
-		paint-order: stroke;
 	}
 
 	/* the bar never gives way to a tall wheel row: the screen overflows instead, and fitRows shrinks the rows */
@@ -5434,5 +6126,425 @@ const themes = [
 
 	.rnd-roda-hint {
 		margin-top: 0.5rem;
+	}
+
+	/* Penerbangan: the globe in a box that runs from one edge of the screen to the other, and its words under it,
+	   always centred. The box cuts the globe once it outgrows it, and draws the ground line under the dome. */
+	.rnd-stage {
+		--rnd-pad: max(4vw, 1.25rem);
+	}
+
+	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) {
+		--rnd-pad: max(4.4vw, 1.25rem);
+	}
+
+	@media (orientation: portrait) {
+		.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) {
+			--rnd-pad: 1.25rem;
+		}
+	}
+
+	.rnd-stage.rnd-fly-stage .rnd-rows {
+		min-height: 0;
+	}
+
+	.rnd-stage.rnd-fly-stage .rnd-rows :global(.rnd-row.rnd-fly) {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+		padding: 0;
+		text-align: center;
+	}
+
+	.rnd-rows :global(.rnd-fly-box) {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		margin-inline: calc(-1 * var(--rnd-pad));
+		border-bottom: 3px solid transparent;
+		overflow: hidden;
+		cursor: grab;
+		touch-action: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-box.rnd-fly-dome) {
+		border-bottom-color: currentColor;
+	}
+
+	.rnd-rows :global(.rnd-fly-box:active) {
+		cursor: grabbing;
+	}
+
+	.rnd-rows :global(.rnd-fly-globe) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	/* the flight's two ends, named beside their pins once it has landed; the destination's once it has left */
+	.rnd-rows :global(.rnd-fly-tag) {
+		position: absolute;
+		top: 0;
+		left: 0;
+		padding: 0.28em 0.8em;
+		border: 2.5px solid #111;
+		border-radius: 999px;
+		background: #fff;
+		color: #111;
+		font-size: max(min(1.15vw, 1.9vh), 0.72rem);
+		font-weight: 700;
+		line-height: 1.2;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-tag b) {
+		margin-right: 0.2em;
+		font-weight: 800;
+		letter-spacing: 0.05em;
+	}
+
+	.rnd-rows :global(.rnd-fly-tag-to) {
+		background: #fff04d;
+	}
+
+	.rnd-rows :global(.rnd-fly:is([data-fase="menunggu"], [data-fase="mencari"]) .rnd-fly-tag),
+	.rnd-rows :global(.rnd-fly[data-fase="mendarat"] .rnd-fly-tag-to),
+	.rnd-rows :global(.rnd-fly-tag:empty) {
+		display: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-sticker) {
+		position: absolute;
+		top: 42%;
+		left: 17%;
+		margin: 0;
+		padding: 0.4em 0.8em 0.5em;
+		border: 4px solid #111;
+		border-radius: 0.5em;
+		background: #fff04d;
+		box-shadow: 7px 7px 0 #111;
+		color: #111;
+		font-size: min(3.9vw, 6.2vh);
+		line-height: 1;
+		text-align: left;
+		transform: rotate(-5deg);
+		pointer-events: none;
+		animation: rnd-sticker 420ms cubic-bezier(0.2, 1.5, 0.4, 1);
+	}
+
+	.rnd-rows :global(.rnd-fly-sticker.rnd-fly-sticker-right) {
+		right: 17%;
+		left: auto;
+	}
+
+	.rnd-rows :global(.rnd-fly-sticker span) {
+		display: block;
+		margin-bottom: 0.1em;
+		font-family: Caveat, cursive;
+		font-size: 0.55em;
+		font-weight: 700;
+	}
+
+	.rnd-rows :global(.rnd-fly-sticker b) {
+		font-weight: 900;
+		letter-spacing: -0.045em;
+	}
+
+	.rnd-rows :global(.rnd-fly:not([data-fase="mendarat"]) .rnd-fly-sticker),
+	.rnd-rows :global(.rnd-fly-sticker[hidden]) {
+		display: none;
+	}
+
+	@keyframes rnd-sticker {
+		from {
+			opacity: 0;
+			transform: rotate(8deg) scale(0.3);
+		}
+	}
+
+	/* a hand note beside the waiting globe, gone once it has been played with */
+	.rnd-rows :global(.rnd-fly-note) {
+		position: absolute;
+		top: 5%;
+		left: calc(50% + min(30vh, 30vw));
+		margin: 0;
+		font-family: Caveat, cursive;
+		font-size: min(2.6vw, 4.2vh);
+		font-weight: 700;
+		line-height: 1.1;
+		text-align: left;
+		transform: rotate(-6deg);
+		pointer-events: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-note svg) {
+		display: block;
+		width: 2.6em;
+		margin: 0.2em 0 0 0.4em;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.rnd-rows :global(.rnd-fly:not([data-fase="menunggu"]) .rnd-fly-note),
+	.rnd-rows :global(.rnd-fly-played .rnd-fly-note) {
+		display: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-panel) {
+		--rnd-fly-main: min(5.3vw, 8.4vh);
+		--rnd-fly-task: min(2.5vw, 4vh);
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		min-height: calc(var(--rnd-fly-main) * 1.1 + var(--rnd-fly-task) * 1.5 + 5.6vh);
+		padding-top: 1.6vh;
+		text-align: center;
+	}
+
+	.rnd-rows :global(.rnd-fly-caps) {
+		margin-bottom: 0.5vh;
+		font-size: max(min(0.95vw, 1.55vh), 0.66rem);
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		opacity: 0.62;
+	}
+
+	.rnd-rows :global(.rnd-fly-main) {
+		font-size: var(--rnd-fly-main);
+		font-weight: 900;
+		line-height: 1.1;
+		letter-spacing: -0.05em;
+		text-wrap: balance;
+	}
+
+	.rnd-stage.rnd-tema-pelajarin .rnd-rows :global(.rnd-fly-main),
+	.rnd-stage.rnd-tema-pelajarin .rnd-rows :global(.rnd-fly-task) {
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+
+	.rnd-rows :global(.rnd-fly-task) {
+		min-height: 1.5em;
+		font-size: var(--rnd-fly-task);
+		font-weight: 800;
+		line-height: 1.5;
+		letter-spacing: -0.03em;
+	}
+
+	/* the study time under a highlighter, in every theme */
+	.rnd-rows :global(.rnd-fly-task mark) {
+		display: inline-block;
+		margin-left: 0.15em;
+		padding: 0 0.3em;
+		background: #fff04d;
+		color: #111;
+		line-height: 1.35;
+		transform: rotate(-1.5deg);
+	}
+
+	.rnd-rows :global(.rnd-fly-more) {
+		font-size: calc(var(--rnd-fly-task) * 0.62);
+		font-weight: 600;
+		opacity: 0.7;
+	}
+
+	.rnd-rows :global(.rnd-fly-more:empty),
+	.rnd-rows :global(.rnd-fly[data-fase="terbang"] .rnd-fly-task) {
+		display: none;
+	}
+
+	.rnd-rows :global(.rnd-fly-clock) {
+		font-size: calc(var(--rnd-fly-main) * 1.55);
+		line-height: 1;
+		letter-spacing: -0.02em;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* the city names run past one line, with half of the one before and the one after showing */
+	.rnd-rows :global(.rnd-fly-reel) {
+		display: block;
+		height: 1.9em;
+		margin-block: -0.375em;
+		overflow: hidden;
+		line-height: 1.15;
+		mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.3) 17%, #000 24%, #000 76%, rgb(0 0 0 / 0.3) 83%, transparent);
+	}
+
+	/* the line above the reel steps up out of the way of the name that is leaving */
+	.rnd-rows :global(.rnd-fly[data-fase="mencari"] .rnd-fly-caps) {
+		transform: translateY(calc(var(--rnd-fly-main) * -0.34));
+	}
+
+	.rnd-rows :global(.rnd-fly-reel .rnd-strip) {
+		padding-top: 0.375em;
+	}
+
+	@media (orientation: portrait) {
+		.rnd-rows :global(.rnd-fly-panel) {
+			--rnd-fly-main: min(9.2vw, 5vh);
+			--rnd-fly-task: min(5.6vw, 3vh);
+			min-height: calc(var(--rnd-fly-main) * 1.1 + var(--rnd-fly-task) * 3.4 + 6vh);
+		}
+
+		.rnd-rows :global(.rnd-fly-task mark) {
+			display: block;
+			width: fit-content;
+			margin: 0.1em auto 0;
+			font-size: 1.25em;
+		}
+
+		.rnd-rows :global(.rnd-fly-sticker) {
+			top: 56%;
+			left: 5%;
+			box-shadow: 5px 5px 0 #111;
+			font-size: min(7vw, 4vh);
+		}
+
+		.rnd-rows :global(.rnd-fly-sticker.rnd-fly-sticker-right) {
+			right: 5%;
+		}
+
+		.rnd-rows :global(.rnd-fly-note) {
+			display: none;
+		}
+	}
+
+	.rnd-stage :global(.rnd-clouds) {
+		position: absolute;
+		inset: 0;
+		z-index: 31;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.rnd-stage :global(.rnd-clouds svg) {
+		position: absolute;
+		left: 0;
+		overflow: visible;
+		transform: translateX(110vw);
+	}
+
+	.rnd-stage :global(.rnd-clouds path) {
+		fill: #fff;
+		stroke: #111;
+		stroke-width: 4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.rnd-stage :global(.rnd-clouds path + path) {
+		fill: none;
+		stroke: currentColor;
+	}
+
+	/* the editor: the countdown switch in the flight box, and the flight's own preview */
+	.rnd-hitung-row {
+		align-items: flex-start;
+		padding-top: 0.9rem;
+		border-top: 1px solid #e2e2e2;
+	}
+
+	.rnd-hitung-text {
+		display: grid;
+		gap: 0.25rem;
+	}
+
+	.rnd-hitung-text b {
+		font-weight: 700;
+	}
+
+	.rnd-hitung-text small {
+		max-width: 30rem;
+		font-size: 0.82rem;
+		font-weight: 400;
+		line-height: 1.35;
+		color: var(--pencil);
+	}
+
+	.rnd-baru {
+		display: inline-block;
+		margin-left: 0.4em;
+		padding: 0.1em 0.6em;
+		border: 1.5px solid var(--ink);
+		border-radius: 999px;
+		background: #ff6fb5;
+		font-size: 0.62rem;
+		font-style: normal;
+		font-weight: 800;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		vertical-align: 0.15em;
+	}
+
+	.rnd-terbang-note {
+		margin-top: 0.9rem;
+	}
+
+	/* the flight's preview is its screen in small: the globe above, its words centred under it */
+	.rnd-preview :global(.rnd-p-fly) {
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.rnd-preview :global(.rnd-p-globe) {
+		flex: 0 1 auto;
+		height: 46%;
+		min-height: 0;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		box-shadow: 0 0 0 2px currentColor;
+	}
+
+	.rnd-preview :global(.rnd-p-fly-text) {
+		display: grid;
+		justify-items: center;
+		gap: 0.1rem;
+		min-width: 0;
+		max-width: 100%;
+		text-align: center;
+	}
+
+	.rnd-preview :global(.rnd-p-caps) {
+		font-size: 0.5rem;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		opacity: 0.6;
+	}
+
+	.rnd-preview :global(.rnd-p-fly .rnd-p-value) {
+		max-width: 100%;
+		font-size: 1.45rem;
+		line-height: 1.1;
+		letter-spacing: -0.045em;
+	}
+
+	.rnd-preview :global(.rnd-p-fly .rnd-p-tugas) {
+		font-size: 0.8rem;
+		font-weight: 800;
+		opacity: 1;
+	}
+
+	.rnd-preview :global(.rnd-p-tugas mark) {
+		display: inline-block;
+		padding: 0 0.3em;
+		background: #fff04d;
+		color: #111;
+		white-space: nowrap;
+	}
+
+	.rnd-preview :global(.rnd-p-clock) {
+		font-size: 1rem;
+		font-weight: 900;
+		font-variant-numeric: tabular-nums;
 	}
 </style>
