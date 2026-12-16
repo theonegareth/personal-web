@@ -2011,8 +2011,10 @@ const themes = [
 		passEl.style.setProperty("--rnd-pass-shown", shown.toFixed(3));
 		if (card) card.style.transform = `translateY(${((1 - shown) * 110).toFixed(1)}vh) rotate(${((1 - shown) * -6).toFixed(2)}deg) scale(${passScale.toFixed(3)})`;
 	};
+	let passShownFor = 0;
 	const openPass = async () => {
 		if (!passFinals.length || !passEl.hidden) return;
+		passShownFor = shuffleId;
 		buildPass();
 		passEl.hidden = false;
 		const card = passEl.querySelector(".rnd-pass-card") as HTMLElement;
@@ -2142,6 +2144,11 @@ const themes = [
 		actions.hidden = false;
 		if (fitLate) fitRows();
 		if (gulir) confetti();
+		// a flight lands, the pin drops, then its boarding pass slides up by itself; B or the button brings it back once closed
+		if (passFinals.length && taskOf(passFinals[0])) {
+			await sleep(reducedMotion.matches ? 400 : 1700);
+			if (id === shuffleId && passShownFor !== id && !stage.hidden && stage.dataset.state === "done" && stage.dataset.mode !== "layout") openPass();
+		}
 	};
 
 	// gulir: hide the cursor, the cue and the buttons while the pointer rests, so the recorded frame stays clean
@@ -2430,8 +2437,12 @@ const themes = [
 		}
 	});
 
+	// Esc leaves full screen before the page hears it: with the pass open, it closes the pass and the screen stays
 	document.addEventListener("fullscreenchange", () => {
-		if (!document.fullscreenElement && !keepStageOnExit) hide();
+		if (!document.fullscreenElement && !keepStageOnExit) {
+			if (passEl.hidden) hide();
+			else closePass();
+		}
 		keepStageOnExit = false;
 	});
 
