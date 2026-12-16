@@ -69,7 +69,7 @@ const themes = [
 							<button type="button" class="rnd-btn" id="rnd-route-add">+ Tambah rute</button>
 						</div>
 						<p class="rnd-hint">
-							Rute masuk ke daftar pertama dengan waktu terbangnya. Rute contoh memakai jadwal penerbangan langsung; kota lain dihitung dari jaraknya, jadi perkiraan. Bisa juga ditulis sendiri:
+							Rute masuk ke daftar pertama dengan waktu terbangnya. Rute contoh memakai jadwal penerbangan langsung; kota lain dihitung dari jaraknya dan ditandai ±, jadi perkiraan. Bisa juga ditulis sendiri:
 							<code>Asal → Tujuan · 1j 50m</code>, waktu setelah <code>·</code> jadi lama belajar.
 						</p>
 					</div>
@@ -321,7 +321,7 @@ const themes = [
 		const at = text.lastIndexOf("·");
 		const minutes = at >= 0 ? parseMinutes(text.slice(at + 1).trim()) : 0;
 		const route = minutes ? text.slice(0, at).trim() : text.trim();
-		return { route, minutes: minutes || estimateOf(route) };
+		return { route, minutes: minutes || (state.bentuk === "bumi" ? estimateOf(route) : 0) };
 	};
 	const spoken = (minutes: number) => {
 		const hours = Math.floor(minutes / 60);
@@ -1092,7 +1092,7 @@ const themes = [
 			bulkOpen.clear();
 			writeTop();
 			render();
-		} else if (flying && state.lists[0]?.items.some((item) => routeOf(item.text).minutes)) {
+		} else if (flying && state.lists[0]?.items.some((item) => /→|->/.test(item.text) && parseMinutes(item.text.slice(item.text.lastIndexOf("·") + 1)))) {
 			state.bentuk = "bumi";
 			writeTop();
 			render();
@@ -1267,12 +1267,12 @@ const themes = [
 		return Math.round(Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * 6371);
 	};
 	// a route with no time of its own: about 830 km an hour in the air plus half an hour on the ground, to 5 minutes
-	// (Jakarta → Singapura 1j 35m against 1j 45m scheduled, Amsterdam 14j 10m against 14j 50m)
+	// (Jakarta → Singapura 1j 35m against 1j 45m scheduled, Amsterdam 14j 10m against 14j 50m); a stop adds a leg
 	const estimateOf = (route: string) => {
-		const parts = route.split(/\s*(?:→|->)\s*/).filter(Boolean);
-		const from = parts.length > 1 ? spotOf(parts[0]) : undefined;
-		const to = from && spotOf(parts.at(-1));
-		return from && to && kmOf(from, to) > 50 ? Math.round((kmOf(from, to) / 830 + 0.5) * 12) * 5 : 0;
+		const stops = route.split(/\s*(?:→|->)\s*/).filter(Boolean).map((name) => spotOf(name));
+		if (stops.length < 2 || stops.some((stop) => !stop)) return 0;
+		const legs = stops.slice(1).map((to, k) => kmOf(stops[k] as Spot, to as Spot));
+		return legs.every((km) => km > 50) ? Math.round(legs.reduce((sum, km) => sum + km / 830 + 0.5, 0) * 12) * 5 : 0;
 	};
 	const legsOf = (text: string) => {
 		const parts = routeOf(text).route.split(/\s*(?:→|->)\s*/).filter(Boolean);
@@ -1308,7 +1308,7 @@ const themes = [
 	const regionOf = (lat: number, lon: number) => {
 		if (lat > 66 || (lat > 59 && lon > -75 && lon < -10)) return 7;
 		if (lon < -25) return lat > 12 || (lat > 7 && lon < -77) ? 4 : 5;
-		if (lat > -11 && lat < 6 && lon > 95 && lon < 141.5 && !(lat > 1.3 && lon > 100 && lon < 104.6) && !(lat > 1.5 && lon > 108 && lon < 119.5) && !(lat > 4.5 && lon > 115)) return 1;
+		if (lat > -11 && lat < 6 && lon > 95 && lon < 141.5 && !(lat > 1.3 && lon > 100 && lon < 104.6) && !(lat > 1.5 && lon > 108 && lon < 119.5) && !(lat > 4.5 && lon > 115) && !(lat < -8 && lat > -9.6 && lon > 124.9 && lon < 127.4)) return 1;
 		if ((lat < -10 && lon > 110) || (lat < 0 && lon > 141.5)) return 6;
 		if (lat > 36 && lon < 45 && lon > -25) return 2;
 		if (lat > 46 && lon < 60 && lon > -25) return 2;
@@ -2020,7 +2020,11 @@ const themes = [
 		const card = passEl.querySelector(".rnd-pass-card") as HTMLElement;
 		passScale = Math.min(1, (passEl.clientHeight * 0.84) / card.offsetHeight, (passEl.clientWidth * 0.94) / card.offsetWidth);
 		const id = ++passAnimation;
-		if (reducedMotion.matches) return movePass(1);
+		if (reducedMotion.matches) {
+			movePass(1);
+			passEl.querySelector<HTMLButtonElement>(".rnd-pass-close")?.focus({ preventScroll: true });
+			return;
+		}
 		await frames(650, (t) => id === passAnimation && movePass(1 - (1 - t) ** 3 + Math.sin(Math.PI * t) * 0.03));
 		if (id === passAnimation) movePass(1);
 		passEl.querySelector<HTMLButtonElement>(".rnd-pass-close")?.focus({ preventScroll: true });
@@ -2145,7 +2149,7 @@ const themes = [
 		if (fitLate) fitRows();
 		if (gulir) confetti();
 		// a flight lands, the pin drops, then its boarding pass slides up by itself; B or the button brings it back once closed
-		if (passFinals.length && taskOf(passFinals[0])) {
+		if (state.bentuk === "bumi" && passFinals.length && taskOf(passFinals[0])) {
 			await sleep(reducedMotion.matches ? 400 : 1700);
 			if (id === shuffleId && passShownFor !== id && !stage.hidden && stage.dataset.state === "done" && stage.dataset.mode !== "layout") openPass();
 		}
@@ -2346,15 +2350,23 @@ const themes = [
 	routeFrom.value = "Jakarta";
 	routeTo.replaceChildren(...cityOptions("Pilih kota"));
 	const shortTime = (minutes: number) => [Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}j` : "", minutes % 60 ? `${minutes % 60}m` : ""].filter(Boolean).join(" ");
+	const samePlaces = (text: string, route: string) => {
+		const a = legsOf(text);
+		const b = legsOf(route);
+		const same = (x?: Spot, y?: Spot) => !!x && !!y && x.lat === y.lat && x.lon === y.lon;
+		return same(a.from, b.from) && same(a.to, b.to);
+	};
 	const scheduledOf = (route: string) => routes.map(routeOf).find((known) => known.route.toLowerCase() === route.toLowerCase())?.minutes ?? 0;
 	(document.getElementById("rnd-route-add") as HTMLButtonElement).addEventListener("click", () => {
 		const list = state.lists[0];
 		const route = `${routeFrom.value} → ${routeTo.value}`;
 		if (!routeTo.value) status.textContent = "Pilih kota tujuan dulu.";
 		else if (routeFrom.value === routeTo.value) status.textContent = "Kota asal dan tujuan sama.";
-		else if (list.items.some((item) => routeOf(item.text).route.toLowerCase() === route.toLowerCase())) status.textContent = `${route} sudah ada di daftar.`;
+		else if (list.items.some((item) => samePlaces(item.text, route))) status.textContent = `${route} sudah ada di daftar.`;
 		else {
-			addItems(0, `${route} · ${shortTime(scheduledOf(route) || estimateOf(route))}`);
+			const scheduled = scheduledOf(route);
+			const minutes = scheduled || estimateOf(route);
+			addItems(0, minutes ? `${route} · ${scheduled ? "" : "±"}${shortTime(minutes)}` : route);
 			if (!status.textContent) status.textContent = `${route} ditambahkan.`;
 			routeTo.value = "";
 		}
