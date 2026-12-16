@@ -24,7 +24,6 @@ const themes = [
 					<summary>Contoh <span aria-hidden="true">▾</span></summary>
 					<div class="rnd-menu-panel" role="group" aria-label="Mulai dari contoh">
 						<button type="button" data-preset="belajar">Tantangan belajar</button>
-						<button type="button" data-preset="terbang">Belajar sepanjang penerbangan</button>
 						<button type="button" data-preset="nama">Siapa yang jawab?</button>
 						<button type="button" data-preset="kosong">Kosongkan</button>
 					</div>
@@ -35,6 +34,47 @@ const themes = [
 
 		<form id="rnd-form" class="rnd-form" autocomplete="off">
 			<div class="rnd-main">
+				<fieldset class="rnd-jenis">
+					<legend class="rnd-caps">Jenis tantangan</legend>
+					<div class="rnd-jenis-cards">
+						<label class="rnd-jenis-card">
+							<input type="radio" name="jenis" value="acak" checked />
+							<svg class="rnd-jenis-icon" viewBox="0 0 48 48" aria-hidden="true">
+								<rect x="8" y="10" width="32" height="7" rx="3.5"></rect>
+								<rect x="8" y="21" width="24" height="7" rx="3.5"></rect>
+								<rect x="8" y="32" width="28" height="7" rx="3.5"></rect>
+							</svg>
+							<span class="rnd-jenis-text">
+								<b>Acak tantangan</b>
+								<small>Tiap daftar diacak di baris atau roda</small>
+							</span>
+						</label>
+						<label class="rnd-jenis-card">
+							<input type="radio" name="jenis" value="terbang" />
+							<svg class="rnd-jenis-icon" viewBox="0 0 48 48" aria-hidden="true">
+								<circle cx="24" cy="24" r="17"></circle>
+								<path d="M7 24h34M24 7c-6 5-6 29 0 34M24 7c6 5 6 29 0 34"></path>
+							</svg>
+							<span class="rnd-jenis-text">
+								<b>Belajar sepanjang penerbangan</b>
+								<small>Roda memilih rute, bola dunia terbang ke kotanya, lalu boarding pass</small>
+							</span>
+						</label>
+					</div>
+					<div class="rnd-terbang" id="rnd-terbang-hint" hidden>
+						<div class="rnd-route-pick">
+							<label><span class="rnd-caps">Dari</span><select id="rnd-route-from" aria-label="Kota asal"></select></label>
+							<span class="rnd-route-arrow" aria-hidden="true">→</span>
+							<label><span class="rnd-caps">Ke</span><select id="rnd-route-to" aria-label="Kota tujuan"></select></label>
+							<button type="button" class="rnd-btn" id="rnd-route-add">+ Tambah rute</button>
+						</div>
+						<p class="rnd-hint">
+							Rute masuk ke daftar pertama dengan waktu terbangnya. Rute contoh memakai jadwal penerbangan langsung; kota lain dihitung dari jaraknya, jadi perkiraan. Bisa juga ditulis sendiri:
+							<code>Asal → Tujuan · 1j 50m</code>, waktu setelah <code>·</code> jadi lama belajar.
+						</p>
+					</div>
+				</fieldset>
+
 				<label class="rnd-titlefield">
 					<span class="rnd-caps">Judul layar</span>
 					<textarea name="judul" maxlength="60" rows="1" placeholder="Tulis judul, misalnya Challenge Belajar"></textarea>
@@ -83,19 +123,23 @@ const themes = [
 						}
 					</fieldset>
 					<div class="rnd-grid">
-						<fieldset class="rnd-seg-field rnd-seg-wide">
+						<fieldset class="rnd-seg-field rnd-seg-wide" id="rnd-bentuk-field">
 							<legend class="rnd-caps">Bentuk daftar pertama</legend>
 							<div class="rnd-seg">
 								<label><input type="radio" name="bentuk" value="baris" checked /><span>Baris</span></label>
 								<label><input type="radio" name="bentuk" value="roda" /><span>Roda putar</span></label>
-								<label><input type="radio" name="bentuk" value="bumi" /><span>Bola dunia</span></label>
+								<label hidden><input type="radio" name="bentuk" value="bumi" /><span>Bola dunia</span></label>
 							</div>
 							<p class="rnd-hint rnd-roda-hint" id="rnd-roda-hint" hidden>
-								Daftar pertama berputar di <span id="rnd-bentuk-name">roda</span>. Tulis <code>Asal → Tujuan · 1j 50m</code>: waktu setelah <code>·</code> jadi lama belajar.<span
-									id="rnd-bumi-hint"
-									hidden> Kota besar dan kota di Indonesia dapat pin di bola dunia.</span
-								>
+								Daftar pertama berputar di roda. Tulis <code>Asal → Tujuan · 1j 50m</code>: waktu setelah <code>·</code> jadi lama belajar.
 							</p>
+						</fieldset>
+						<fieldset class="rnd-seg-field rnd-seg-wide" id="rnd-bola-field" hidden>
+							<legend class="rnd-caps">Bola dunia</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="bola" value="warna" checked /><span>Berwarna</span></label>
+								<label><input type="radio" name="bola" value="polos" /><span>Polos</span></label>
+							</div>
 						</fieldset>
 						<fieldset class="rnd-seg-field rnd-seg-wide">
 							<legend class="rnd-caps">Tata letak</legend>
@@ -215,7 +259,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; bentuk: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -238,6 +282,7 @@ const themes = [
 	const brandSrc = "/brand/pelajarin.png";
 	const tatas = ["kiri", "tengah", "kanan", "rata"];
 	const bentuks = ["baris", "roda", "bumi"];
+	const bolas = ["warna", "polos"];
 	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
 	// links made before garis= had lines in every placement but tengah
@@ -246,7 +291,7 @@ const themes = [
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "bentuk", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "tata", "garis", "tunggu", "warna", "gaya", "suara", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -275,7 +320,8 @@ const themes = [
 	const routeOf = (text: string) => {
 		const at = text.lastIndexOf("·");
 		const minutes = at >= 0 ? parseMinutes(text.slice(at + 1).trim()) : 0;
-		return { route: minutes ? text.slice(0, at).trim() : text.trim(), minutes };
+		const route = minutes ? text.slice(0, at).trim() : text.trim();
+		return { route, minutes: minutes || estimateOf(route) };
 	};
 	const spoken = (minutes: number) => {
 		const hours = Math.floor(minutes / 60);
@@ -358,7 +404,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -414,6 +460,7 @@ const themes = [
 		state.kode = cleanKode(String(data.get("kode") ?? ""));
 		state.tema = String(data.get("tema") ?? "catatan");
 		state.bentuk = String(data.get("bentuk") ?? "baris");
+		state.bola = String(data.get("bola") ?? "warna");
 		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
@@ -437,6 +484,8 @@ const themes = [
 		control("laju").value = state.laju;
 		control("tema").value = state.tema;
 		control("bentuk").value = state.bentuk;
+		control("bola").value = state.bola;
+		control("jenis").value = state.bentuk === "bumi" ? "terbang" : "acak";
 		control("tata").value = state.tata;
 		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
 		if (style) style.checked = true;
@@ -902,6 +951,7 @@ const themes = [
 		if (state.kode) params.set("kode", state.kode);
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.bentuk !== "baris") params.set("bentuk", state.bentuk);
+		if (state.bentuk === "bumi" && state.bola !== "warna") params.set("bola", state.bola);
 		if (state.tata !== tataDefault(state.tema)) params.set("tata", state.tata);
 		if (state.garis !== garisDefault(state.tata)) params.set("garis", state.garis ? "1" : "0");
 		if (state.tunggu !== "tanya") params.set("tunggu", state.tunggu);
@@ -938,6 +988,7 @@ const themes = [
 		// links made before themes existed carry only warna, and keep the yellow look they were made with
 		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
 		state.bentuk = pick(params.get("bentuk"), bentuks, "baris");
+		state.bola = pick(params.get("bola"), bolas, "warna");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
 		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
@@ -1007,10 +1058,13 @@ const themes = [
 		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning";
 		// Kuning hides the rows still to come while they land one by one, so there is no mark to choose
 		(document.getElementById("rnd-tunggu-field") as HTMLFieldSetElement).hidden = state.tema === "kuning" && state.mode === "urut";
-		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk === "baris";
-		(document.getElementById("rnd-bentuk-name") as HTMLSpanElement).textContent = state.bentuk === "bumi" ? "bola dunia" : "roda";
-		(document.getElementById("rnd-bumi-hint") as HTMLSpanElement).hidden = state.bentuk !== "bumi";
-		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")]
+		// Penerbangan is the globe: its own colour choice stands in for the first list's shape
+		const flying = state.bentuk === "bumi";
+		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk !== "roda";
+		(document.getElementById("rnd-terbang-hint") as HTMLElement).hidden = !flying;
+		(document.getElementById("rnd-bentuk-field") as HTMLFieldSetElement).hidden = flying;
+		(document.getElementById("rnd-bola-field") as HTMLFieldSetElement).hidden = !flying;
+		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = [labelOf("tema"), flying ? `Bola dunia ${labelOf("bola").toLowerCase()}` : state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")]
 			.filter(Boolean)
 			.join(" · ");
 	}
@@ -1024,6 +1078,25 @@ const themes = [
 		bulkOpen.clear();
 		writeTop();
 		render();
+	};
+
+	// the two kinds of challenge each keep their screen: switching back brings the lists you left
+	let otherKind: Pick<State, "judul" | "lists" | "bentuk" | "titlePos"> | null = null;
+	const setKind = (kind: string) => {
+		const flying = kind === "terbang";
+		if (flying === (state.bentuk === "bumi")) return;
+		const kept = otherKind && (otherKind.bentuk === "bumi") === flying ? otherKind : null;
+		otherKind = { judul: state.judul, lists: state.lists, bentuk: state.bentuk, titlePos: state.titlePos };
+		if (kept) {
+			Object.assign(state, kept);
+			bulkOpen.clear();
+			writeTop();
+			render();
+		} else if (flying && state.lists[0]?.items.some((item) => routeOf(item.text).minutes)) {
+			state.bentuk = "bumi";
+			writeTop();
+			render();
+		} else applyPreset(flying ? "terbang" : "belajar");
 	};
 
 	// stage
@@ -1188,6 +1261,19 @@ const themes = [
 		const place = places[name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")];
 		return place && { lat: place[0] * radians, lon: place[1] * radians, name: name.trim(), code: place[2], country: place[3] };
 	};
+	const kmOf = (from: Spot, to: Spot) => {
+		const a = vectorOf(from);
+		const b = vectorOf(to);
+		return Math.round(Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * 6371);
+	};
+	// a route with no time of its own: about 830 km an hour in the air plus half an hour on the ground, to 5 minutes
+	// (Jakarta → Singapura 1j 35m against 1j 45m scheduled, Amsterdam 14j 10m against 14j 50m)
+	const estimateOf = (route: string) => {
+		const parts = route.split(/\s*(?:→|->)\s*/).filter(Boolean);
+		const from = parts.length > 1 ? spotOf(parts[0]) : undefined;
+		const to = from && spotOf(parts.at(-1));
+		return from && to && kmOf(from, to) > 50 ? Math.round((kmOf(from, to) / 830 + 0.5) * 12) * 5 : 0;
+	};
 	const legsOf = (text: string) => {
 		const parts = routeOf(text).route.split(/\s*(?:→|->)\s*/).filter(Boolean);
 		return { from: parts.length > 1 ? spotOf(parts[0]) : undefined, to: spotOf(parts.at(-1)) };
@@ -1216,6 +1302,32 @@ const themes = [
 			return Float64Array.from(dots);
 		})());
 
+	// Berwarna: each land dot takes its continent's colour, Indonesia its own
+	// Asia, Indonesia, Eropa, Afrika, Amerika Utara, Amerika Selatan, Oseania, es
+	const regionColours = ["#ffd166", "#ff5d73", "#c3a6ff", "#ff9f43", "#ff8fc7", "#7ee081", "#4fd8c4", "#eef6ff"];
+	const regionOf = (lat: number, lon: number) => {
+		if (lat > 66 || (lat > 59 && lon > -75 && lon < -10)) return 7;
+		if (lon < -25) return lat > 12 || (lat > 7 && lon < -77) ? 4 : 5;
+		if (lat > -11 && lat < 6 && lon > 95 && lon < 141.5 && !(lat > 1.3 && lon > 100 && lon < 104.6) && !(lat > 1.5 && lon > 108 && lon < 119.5) && !(lat > 4.5 && lon > 115)) return 1;
+		if ((lat < -10 && lon > 110) || (lat < 0 && lon > 141.5)) return 6;
+		if (lat > 36 && lon < 45 && lon > -25) return 2;
+		if (lat > 46 && lon < 60 && lon > -25) return 2;
+		if (lat < 37.5 && lon > -20 && lon < 52 && !(lon > 34 && lat > 12)) return 3;
+		return 0;
+	};
+	let landRegions: Uint8Array | undefined;
+	const regionsOf = () =>
+		(landRegions ??= (() => {
+			const dots = landOf();
+			const regions = new Uint8Array(dots.length / 3);
+			for (let i = 0; i < dots.length; i += 3) {
+				const lon = ((((dots[i + 2] / radians + 180) % 360) + 360) % 360) - 180;
+				regions[i / 3] = regionOf(Math.asin(dots[i + 1]) / radians, lon);
+			}
+			return regions;
+		})());
+	let globeCount = 0;
+
 	type Flight = { from: Place; to: Place; progress: number };
 	type Globe = { view: Spot; zoom: number; draw: (view: Spot, flight?: Flight, zoom?: number) => void; pins: { spot: Spot; el: SVGCircleElement; at: number[] }[] };
 	const globes = new WeakMap<Element, Globe>();
@@ -1223,9 +1335,12 @@ const themes = [
 	const buildGlobe = (texts: string[], view?: Spot, flight?: Flight, zoom = 1) => {
 		const legs = texts.map(legsOf);
 		const known = legs.flatMap(({ from, to }) => [from, to]).filter((spot): spot is Place => !!spot);
+		const colour = state.bola === "warna";
 		const land = svg("path", { class: "rnd-land" });
 		const limb = svg("path", { class: "rnd-land rnd-land-limb" });
+		const regions = colour ? regionColours.map((fill) => svg("path", { class: "rnd-land rnd-land-warna", style: `stroke: ${fill}` })) : [];
 		const route = svg("path", { class: "rnd-flight" });
+		const routeUnder = svg("path", { class: "rnd-flight rnd-flight-under" });
 		const plane = svg("path", { class: "rnd-plane", d: "M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" });
 		const fromLabel = svg("text", { class: "rnd-place", "text-anchor": "middle" });
 		const toLabel = svg("text", { class: "rnd-place rnd-place-to", "text-anchor": "middle" });
@@ -1263,6 +1378,8 @@ const themes = [
 				const sinV = Math.sin(v.lat);
 				const cosV = Math.cos(v.lat);
 				const dots = landOf();
+				const regionOfDot = colour ? regionsOf() : undefined;
+				const painted = regions.map(() => "");
 				let front = "";
 				let edge = "";
 				for (let i = 0; i < dots.length; i += 3) {
@@ -1274,13 +1391,16 @@ const themes = [
 					const y = -scale * (cosV * dots[i + 1] - sinV * dots[i] * cosD);
 					if (x * x + y * y > 9604) continue;
 					const dot = `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
-					if (depth > 0.3) front += dot;
+					if (regionOfDot) painted[regionOfDot[i / 3]] += dot;
+					else if (depth > 0.3) front += dot;
 					else edge += dot;
 				}
 				land.setAttribute("d", front);
 				limb.setAttribute("d", edge);
+				regions.forEach((path, k) => path.setAttribute("d", painted[k]));
 				// dots spread apart as the globe zooms; they grow a little so the land still reads as land
 				land.style.strokeWidth = limb.style.strokeWidth = z > 1 ? `${(1.7 * Math.sqrt(z)).toFixed(2)}px` : "";
+				for (const path of regions) path.style.strokeWidth = `${((colour ? 2.15 : 1.7) * Math.sqrt(Math.max(z, 1))).toFixed(2)}px`;
 				for (const pin of pins) {
 					pin.at = at(pin.spot, v, scale);
 					pin.el.setAttribute("cx", pin.at[0].toFixed(1));
@@ -1311,6 +1431,7 @@ const themes = [
 					}
 				}
 				route.setAttribute("d", line);
+				routeUnder.setAttribute("d", colour ? line : "");
 				// the two ends are named once the plane leaves, and once it lands; a name stays inside the globe
 				for (const [label, place, shown] of [[fromLabel, f?.from, !!f && f.progress > 0], [toLabel, f?.to, !!f && f.progress >= 1]] as const) {
 					const spot = place && at(place, v, scale);
@@ -1329,14 +1450,31 @@ const themes = [
 				if (tip) plane.setAttribute("transform", `translate(${tip[0].toFixed(1)} ${tip[1].toFixed(1)}) rotate(${((heading * 180) / Math.PI + 90).toFixed(1)}) scale(0.62) translate(-12 -12)`);
 			},
 		};
+		// Berwarna: a lit blue sea in a thin haze, the land in colour, and a shade that rounds the sphere off towards its rim
+		const n = ++globeCount;
+		const stops = (...list: [string, string, number][]) => list.map(([offset, color, opacity]) => svg("stop", { offset, "stop-color": color, "stop-opacity": String(opacity) }));
+		const look = colour
+			? [
+					svg(
+						"defs",
+						{},
+						svg("radialGradient", { id: `rnd-sea-${n}`, gradientUnits: "userSpaceOnUse", cx: "-34", cy: "-40", r: "150" }, ...stops(["0", "#7fd0ff", 1], ["0.5", "#2f86e8", 1], ["1", "#0f3c96", 1])),
+						svg("radialGradient", { id: `rnd-shade-${n}`, gradientUnits: "userSpaceOnUse", cx: "-30", cy: "-36", r: "142" }, ...stops(["0", "#ffffff", 0.22], ["0.42", "#ffffff", 0], ["0.78", "#041a4a", 0.12], ["1", "#041a4a", 0.5])),
+						svg("radialGradient", { id: `rnd-haze-${n}`, gradientUnits: "userSpaceOnUse", cx: "0", cy: "0", r: "110" }, ...stops(["0.86", "#8fd3ff", 0.75], ["1", "#8fd3ff", 0])),
+					),
+					svg("circle", { class: "rnd-haze", r: "110", fill: `url(#rnd-haze-${n})` }),
+					svg("circle", { class: "rnd-ocean rnd-ocean-warna", r: "100", style: `fill: url(#rnd-sea-${n})` }),
+					...regions,
+					svg("circle", { class: "rnd-shade", r: "100", fill: `url(#rnd-shade-${n})` }),
+				]
+			: [svg("circle", { class: "rnd-ocean", r: "100" }), limb, land];
 		const el = svg(
 			"svg",
-			{ viewBox: "-112 -112 224 224", "aria-hidden": "true", class: "rnd-globe-svg" },
-			svg("circle", { class: "rnd-ocean", r: "100" }),
-			limb,
-			land,
+			{ viewBox: "-112 -112 224 224", "aria-hidden": "true", class: `rnd-globe-svg${colour ? " rnd-globe-warna" : ""}` },
+			...look,
 			svg("circle", { class: "rnd-rim", r: "100" }),
 			pinLayer,
+			routeUnder,
 			route,
 			plane,
 			fromLabel,
@@ -1813,7 +1951,7 @@ const themes = [
 				h("span", {}, name),
 				h("small", {}, place?.country ?? "\u00a0"),
 			);
-		const km = from && to ? Math.round(Math.acos(clamp(vectorOf(from).reduce((sum, n, k) => sum + n * vectorOf(to)[k], 0), -1, 1)) * 6371) : 0;
+		const km = from && to ? kmOf(from, to) : 0;
 		passTicket ??= {
 			now: new Date(),
 			seat: `${1 + randomInt(38)}${"ABCDEF"[randomInt(6)]}`,
@@ -2151,6 +2289,10 @@ const themes = [
 
 	form.addEventListener("change", (event) => {
 		if (listsEl.contains(event.target as Node)) return;
+		if ((event.target as HTMLInputElement).name === "jenis") {
+			setKind((event.target as HTMLInputElement).value);
+			return;
+		}
 		readTop();
 		if (event.target === control("kode")) control("kode").value = state.kode;
 		renderPreview();
@@ -2172,6 +2314,44 @@ const themes = [
 	});
 
 	(document.getElementById("rnd-layout") as HTMLButtonElement).addEventListener("click", () => open(false, true));
+
+	// Penerbangan: a route from the cities the globe knows, with the preset's scheduled time or one from the distance
+	const routeFrom = document.getElementById("rnd-route-from") as HTMLSelectElement;
+	const routeTo = document.getElementById("rnd-route-to") as HTMLSelectElement;
+	const cities = (() => {
+		const seen = new Set<string>();
+		const names: [string, string][] = [];
+		for (const [key, [lat, lon, , country]] of Object.entries(places)) {
+			if (seen.has(`${lat},${lon}`)) continue;
+			seen.add(`${lat},${lon}`);
+			names.push([key.replace(/(^|\s)\S/g, (c) => c.toUpperCase()), country]);
+		}
+		return names.sort(([a], [b]) => a.localeCompare(b, "id"));
+	})();
+	const cityOptions = (placeholder: string) => [
+		...(placeholder ? [h("option", { value: "" }, placeholder)] : []),
+		...[
+			["Indonesia", cities.filter(([, country]) => country === "Indonesia")],
+			["Luar negeri", cities.filter(([, country]) => country !== "Indonesia")],
+		].map(([label, group]) => h("optgroup", { label: label as string }, ...(group as [string, string][]).map(([name, country]) => h("option", { value: name }, country === "Indonesia" || country === name ? name : `${name}, ${country}`)))),
+	];
+	routeFrom.replaceChildren(...cityOptions(""));
+	routeFrom.value = "Jakarta";
+	routeTo.replaceChildren(...cityOptions("Pilih kota"));
+	const shortTime = (minutes: number) => [Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)}j` : "", minutes % 60 ? `${minutes % 60}m` : ""].filter(Boolean).join(" ");
+	const scheduledOf = (route: string) => routes.map(routeOf).find((known) => known.route.toLowerCase() === route.toLowerCase())?.minutes ?? 0;
+	(document.getElementById("rnd-route-add") as HTMLButtonElement).addEventListener("click", () => {
+		const list = state.lists[0];
+		const route = `${routeFrom.value} → ${routeTo.value}`;
+		if (!routeTo.value) status.textContent = "Pilih kota tujuan dulu.";
+		else if (routeFrom.value === routeTo.value) status.textContent = "Kota asal dan tujuan sama.";
+		else if (list.items.some((item) => routeOf(item.text).route.toLowerCase() === route.toLowerCase())) status.textContent = `${route} sudah ada di daftar.`;
+		else {
+			addItems(0, `${route} · ${shortTime(scheduledOf(route) || estimateOf(route))}`);
+			if (!status.textContent) status.textContent = `${route} ditambahkan.`;
+			routeTo.value = "";
+		}
+	});
 
 	document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) =>
 		button.addEventListener("click", () => {
@@ -2512,6 +2692,149 @@ const themes = [
 
 	.rnd-main {
 		min-width: 0;
+	}
+
+	/* the kind of challenge: two cards above everything else, so the flight screen is one tap from the start */
+	.rnd-jenis {
+		margin: 0 0 2.5rem;
+		padding: 0;
+		border: 0;
+	}
+
+	.rnd-jenis-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+	}
+
+	.rnd-jenis-card {
+		position: relative;
+		display: flex;
+		align-items: flex-start;
+		gap: 0.85rem;
+		padding: 1rem 1.1rem;
+		border: 1.5px solid #e3e3e3;
+		border-radius: 0.8rem;
+		background: #fff;
+		cursor: pointer;
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+
+	.rnd-jenis-card:hover {
+		border-color: #bdbdbd;
+	}
+
+	.rnd-jenis-card input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.rnd-jenis-card:has(input:checked) {
+		border-color: var(--ink);
+		box-shadow: inset 0 0 0 1px var(--ink);
+	}
+
+	.rnd-jenis-card:has(input:focus-visible) {
+		outline: 2px solid var(--ink);
+		outline-offset: 3px;
+	}
+
+	.rnd-jenis-icon {
+		flex: none;
+		width: 2.4rem;
+		height: 2.4rem;
+		padding: 0.35rem;
+		border-radius: 0.6rem;
+		background: #f2f2f2;
+		fill: none;
+		stroke: var(--ink);
+		stroke-width: 3;
+		stroke-linecap: round;
+	}
+
+	.rnd-jenis-icon rect {
+		fill: var(--ink);
+		stroke: none;
+	}
+
+	.rnd-jenis-card:has(input:checked) .rnd-jenis-icon {
+		background: #ffd21f;
+	}
+
+	.rnd-jenis-text {
+		display: grid;
+		gap: 0.2rem;
+		min-width: 0;
+	}
+
+	.rnd-jenis-text b {
+		font-size: 1rem;
+		line-height: 1.25;
+	}
+
+	.rnd-jenis-text small {
+		font-size: 0.82rem;
+		line-height: 1.35;
+		color: var(--pencil);
+	}
+
+	.rnd-terbang {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: 1.25rem;
+		padding: 1.1rem;
+		border-radius: 0.8rem;
+		background: #f6f6f6;
+	}
+
+	.rnd-route-pick {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.6rem;
+	}
+
+	.rnd-route-pick label {
+		display: grid;
+		flex: 1 1 9rem;
+		min-width: 0;
+	}
+
+	.rnd-route-pick .rnd-caps {
+		margin-bottom: 0.35rem;
+	}
+
+	.rnd-route-pick select {
+		width: 100%;
+		min-height: 2.6rem;
+		padding: 0.5rem 0.6rem;
+		border: 1px solid #d6d6d6;
+		border-radius: 0.5rem;
+		background: #fff;
+		font-size: 0.95rem;
+		font-weight: 500;
+		color: var(--ink);
+	}
+
+	.rnd-route-arrow {
+		align-self: center;
+		padding-top: 1.3rem;
+		font-weight: 700;
+	}
+
+	@media (max-width: 34rem) {
+		.rnd-jenis-cards {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.rnd-route-arrow {
+			display: none;
+		}
+
+		.rnd-route-pick .rnd-btn {
+			flex: 1 1 100%;
+		}
 	}
 
 	.rnd-titlefield {
@@ -4579,6 +4902,50 @@ const themes = [
 
 	:global(.rnd-place-to) {
 		font-size: 11px;
+	}
+
+	/* Berwarna: full-strength land, and a white flight ringed in navy so it reads on the sea and on every continent */
+	:global(.rnd-land.rnd-land-warna) {
+		opacity: 1;
+	}
+
+	:global(.rnd-haze),
+	:global(.rnd-shade) {
+		pointer-events: none;
+	}
+
+	:global(.rnd-globe-warna .rnd-flight) {
+		stroke: #fff;
+		stroke-width: 2.8;
+	}
+
+	:global(.rnd-globe-warna .rnd-flight-under) {
+		stroke: #0b2a66;
+		stroke-width: 4.8;
+	}
+
+	:global(.rnd-globe-warna .rnd-plane) {
+		fill: #fff;
+		stroke: #0b2a66;
+	}
+
+	:global(.rnd-globe-warna .rnd-pin) {
+		fill: #fff;
+		stroke: #0b2a66;
+	}
+
+	:global(.rnd-globe-warna .rnd-pin-from) {
+		fill: #0b2a66;
+		stroke: #fff;
+	}
+
+	:global(.rnd-globe-warna .rnd-pin.rnd-pin-win) {
+		fill: #ff5d73;
+		stroke: #fff;
+	}
+
+	:global(.rnd-globe-warna .rnd-pin-ring) {
+		stroke: #fff;
 	}
 
 	/* bumi: the wheel and the globe share one square; the script crossfades them */
