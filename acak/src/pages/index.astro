@@ -1192,6 +1192,8 @@ const themes = [
 		return el;
 	};
 
+	// every slice in a map ink, the sixth in white; a wheel whose last slice would match its first takes another
+	const sliceInks = ["#ff9f43", "#ff6fb5", "#ffd23f", "#3ddc97", "#8e7cff", "#ffffff"];
 	const buildWheel = (texts: string[]) => {
 		const labels = sliceLabels(texts);
 		const n = labels.length;
@@ -1212,6 +1214,7 @@ const themes = [
 					{},
 					svg("path", {
 						class: `rnd-slice rnd-slice-${n % 2 && i === n - 1 && n > 1 ? 2 : i % 2}`,
+						style: `fill: ${sliceInks[n > 1 && i === n - 1 && i % 6 === 0 ? 3 : i % 6]}`,
 						d: n === 1 ? "M0 -100A100 100 0 1 1 0 100A100 100 0 1 1 0 -100Z" : `M0 0L${point(i * step)}A100 100 0 ${step > 180 ? 1 : 0} 1 ${point((i + 1) * step)}Z`,
 					}),
 					// names read from the rim inward; the left half turns over, so none starts upside down
@@ -5567,35 +5570,19 @@ const themes = [
 		stroke-width: 1.2;
 	}
 
-	:global(.rnd-slice-0) {
-		fill: color-mix(in srgb, var(--rnd-slice-tint, var(--rnd-tint)) 24%, transparent);
+	/* once it stops, the other slices fade, so the picked one keeps its colour alone */
+	:global(.rnd-disc:has(.rnd-slice-win) .rnd-slice:not(.rnd-slice-win)) {
+		fill-opacity: 0.3;
 	}
 
-	:global(.rnd-slice-1) {
-		fill: transparent;
+	:global(.rnd-disc:has(.rnd-slice-win) .rnd-slice:not(.rnd-slice-win) + text) {
+		opacity: 0.55;
 	}
 
-	/* the landed slice fills with the pointer's colour and its name turns to the background colour, so it reads on any theme */
-	:global(.rnd-slice.rnd-slice-win) {
-		fill: color-mix(in srgb, var(--rnd-tint) 78%, transparent);
-	}
-
-	:global(.rnd-slice-win + text) {
-		fill: var(--rnd-bg, #fff);
-	}
-
-	:global(.rnd-slice-2) {
-		fill: color-mix(in srgb, var(--rnd-slice-tint, var(--rnd-tint)) 11%, transparent);
-	}
-
-	/* yellow over the Kuis navy mixes to brown; its slices take the white ink instead, the pointer keeps the yellow */
-	.rnd-stage.rnd-tema-kuis :global(.rnd-wheel) {
-		--rnd-slice-tint: currentColor;
-	}
-
+	/* the slices are light in every theme, so their names are ink in every theme */
 	:global(.rnd-wheel text),
 	:global(.rnd-p-wheel text) {
-		fill: currentColor;
+		fill: #111;
 		font-weight: 600;
 	}
 
