@@ -2709,6 +2709,7 @@ const themes = [
 	const rip = () => {
 		if (!state.suara) return;
 		audio ??= new AudioContext();
+		if (audio.state === "suspended") audio.resume().catch(() => undefined);
 		const length = Math.floor(audio.sampleRate * 0.22);
 		const buffer = audio.createBuffer(1, length, audio.sampleRate);
 		const data = buffer.getChannelData(0);
@@ -3205,8 +3206,9 @@ const themes = [
 			shuffle();
 		} else if (event.key === "f" || event.key === "F") toggleFullscreen();
 		else if ((event.key === "p" || event.key === "P") && stage.dataset.state !== "shuffling") {
+			// layout mode sends the flight back to waiting: a stray key must not drop one that has taken off
 			if (layout) leaveLayout();
-			else setLayoutMode(true);
+			else if (fly?.fase !== "lepas" && fly?.fase !== "terbang") setLayoutMode(true);
 		}
 	});
 
