@@ -417,6 +417,7 @@ const themes = [
 	const cue = document.getElementById("rnd-cue") as HTMLParagraphElement;
 	const actions = document.getElementById("rnd-actions") as HTMLDivElement;
 	const layoutBar = document.getElementById("rnd-layout-bar") as HTMLDivElement;
+	const layoutButton = actions.querySelector("[data-act=layout]") as HTMLButtonElement;
 	const cardLink = document.getElementById("rnd-card") as HTMLAnchorElement;
 	const passOpen = document.getElementById("rnd-pass-open") as HTMLButtonElement;
 	const passEl = document.getElementById("rnd-pass") as HTMLDivElement;
@@ -1790,9 +1791,12 @@ const themes = [
 		study: number;
 	};
 	let fly: Fly | undefined;
+	// layout mode sends the flight back to waiting, so one that has taken off keeps it shut
+	const aloft = (fase = fly?.fase) => fase === "lepas" || fase === "terbang";
 	const setFase = (f: Fly, fase: string) => {
 		f.fase = fase;
 		f.el.dataset.fase = fase;
+		layoutButton.hidden = headless() || aloft(fase);
 		// a phone has no space bar, and no room for the longer line
 		if (fase === "menunggu") cue.textContent = `Seret untuk memutar · ${innerWidth < 600 ? "ketuk" : "ketuk atau tekan spasi"} untuk terbang`;
 		if (fase === "mencari") cue.textContent = "Sedang mencari tujuan…";
@@ -2341,7 +2345,7 @@ const themes = [
 		titleEl.textContent = state.judul;
 		titleEl.hidden = !state.judul;
 		headEl.hidden = headless();
-		(actions.querySelector("[data-act=layout]") as HTMLButtonElement).hidden = headless();
+		layoutButton.hidden = headless();
 		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
 		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
@@ -3046,6 +3050,10 @@ const themes = [
 		actions.hidden = on || stage.dataset.state !== "done";
 	};
 
+	const enterLayout = () => {
+		if (!headless() && !aloft()) setLayoutMode(true);
+	};
+
 	const leaveLayout = () => {
 		setLayoutMode(false);
 		resetRows();
@@ -3271,7 +3279,7 @@ const themes = [
 		// a tap on the ticket itself neither closes it nor draws again
 		else if (!passEl.hidden && target.closest("#rnd-pass")) return;
 		else if (act === "back") hide();
-		else if (act === "layout") setLayoutMode(true);
+		else if (act === "layout") enterLayout();
 		else if (act === "layout-done") leaveLayout();
 		else if (act === "layout-reset") {
 			state.titlePos = null;
@@ -3322,9 +3330,8 @@ const themes = [
 			shuffle();
 		} else if (event.key === "f" || event.key === "F") toggleFullscreen();
 		else if ((event.key === "p" || event.key === "P") && stage.dataset.state !== "shuffling") {
-			// layout mode sends the flight back to waiting: a stray key must not drop one that has taken off
 			if (layout) leaveLayout();
-			else if (!headless() && fly?.fase !== "lepas" && fly?.fase !== "terbang") setLayoutMode(true);
+			else enterLayout();
 		}
 	});
 
