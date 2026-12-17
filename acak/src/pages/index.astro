@@ -75,14 +75,30 @@ const themes = [
 						<label class="rnd-toggle-row rnd-hitung-row">
 							<span class="rnd-hitung-text">
 								<b>Hitung mundur setelah tiket disobek <i class="rnd-baru">Baru</i></b>
-								<small>Jam besar muncul dan menghitung mundur waktu terbang. Dimatikan: layar berhenti di lepas landas.</small>
+								<small>Jam besar muncul dan menghitung mundur. Dimatikan: layar berhenti di lepas landas.</small>
 							</span>
 							<input type="checkbox" name="hitung" value="1" class="rnd-switch" checked />
 						</label>
+						<fieldset class="rnd-seg-field rnd-lama" id="rnd-lama-field">
+							<legend class="rnd-caps">Lama hitung mundur</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="lama" value="0" checked /><span>Waktu terbang</span></label>
+								<label><input type="radio" name="lama" value="25" /><span>25 menit</span></label>
+								<label><input type="radio" name="lama" value="50" /><span>50 menit</span></label>
+								<label><input type="radio" name="lama" value="60" /><span>1 jam</span></label>
+								<label><input type="radio" name="lama" value="sendiri" /><span>Atur sendiri</span></label>
+							</div>
+							<div class="rnd-lama-sendiri" id="rnd-lama-sendiri" hidden>
+								<label><input name="jam" inputmode="numeric" maxlength="2" value="1" /> jam</label>
+								<label><input name="menit" inputmode="numeric" maxlength="2" value="30" /> menit</label>
+							</div>
+							<p class="rnd-hint">Waktu belajar di layar dan di tiket ikut lama ini.</p>
+						</fieldset>
 					</div>
 				</fieldset>
 
-				<label class="rnd-titlefield">
+				<button type="button" class="rnd-link rnd-judul-add" id="rnd-judul-add" hidden>+ Tambah judul layar</button>
+				<label class="rnd-titlefield" id="rnd-titlefield">
 					<span class="rnd-caps">Judul layar</span>
 					<textarea name="judul" maxlength="60" rows="1" placeholder="Tulis judul, misalnya Challenge Belajar"></textarea>
 				</label>
@@ -158,7 +174,7 @@ const themes = [
 							</div>
 						</fieldset>
 						<label class="rnd-toggle-row" id="rnd-garis-row">
-							<span>Garis antar baris</span>
+							<span id="rnd-garis-label">Garis antar baris</span>
 							<input type="checkbox" name="garis" value="1" class="rnd-switch" />
 						</label>
 						<fieldset class="rnd-seg-field" id="rnd-tunggu-field">
@@ -197,7 +213,7 @@ const themes = [
 						</label>
 					</div>
 					<p class="rnd-hint rnd-terbang-note" id="rnd-terbang-note" hidden>
-						Tata letak, garis, gerak dan cara berhenti hanya muncul untuk Acak tantangan: layar penerbangan selalu menaruh bola dunia di tengah.
+						Tata letak, gerak dan cara berhenti hanya muncul untuk Acak tantangan: layar penerbangan selalu menaruh bola dunia di tengah.
 					</p>
 				</details>
 
@@ -271,7 +287,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; timer: number; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -297,8 +313,8 @@ const themes = [
 	const bolas = ["warna", "polos"];
 	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
-	// links made before garis= had lines in every placement but tengah
-	const garisDefault = (tata: string) => tata !== "tengah";
+	// links made before garis= had lines in every placement but tengah; the flight screen has one only when asked
+	const garisDefault = (tata: string, bentuk: string) => bentuk !== "bumi" && tata !== "tengah";
 	// what a row shows before it rolls; a no-break space keeps an empty row its height
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
@@ -339,10 +355,11 @@ const themes = [
 		const hours = Math.floor(minutes / 60);
 		return [hours ? `${hours} jam` : "", minutes % 60 ? `${minutes % 60} menit` : ""].filter(Boolean).join(" ");
 	};
-	const taskOf = (text: string) => {
-		const { minutes } = routeOf(text);
-		return minutes ? `Belajar selama ${spoken(minutes)}` : "";
-	};
+	const longestTimer = 23 * 60 + 59;
+	// how long to study: the flight's own time, unless the countdown was given a length
+	const studyTime = (text: string) => (state.bentuk === "bumi" && state.hitung && state.timer ? state.timer : routeOf(text).minutes);
+	const studyLine = (minutes: number) => (minutes ? `Belajar selama ${spoken(minutes)}` : "");
+	const taskOf = (text: string) => studyLine(studyTime(text));
 
 	// scheduled block times of nonstop flights from Jakarta (CGK), December 2026 timetables; sources in PR #21
 	const routes = [
@@ -374,7 +391,7 @@ const themes = [
 			],
 		}),
 		terbang: () => ({
-			judul: "Belajar sepanjang penerbangan",
+			judul: "",
 			bentuk: "bumi",
 			lists: [
 				newList(routes, { size: "b" }),
@@ -390,6 +407,7 @@ const themes = [
 	const addButton = document.getElementById("rnd-add") as HTMLButtonElement;
 	const addHint = document.getElementById("rnd-add-hint") as HTMLSpanElement;
 	const stage = document.getElementById("rnd-stage") as HTMLDivElement;
+	const headEl = document.querySelector(".rnd-head") as HTMLDivElement;
 	const titleEl = document.getElementById("rnd-title") as HTMLParagraphElement;
 	const kodeEl = document.getElementById("rnd-kode") as HTMLParagraphElement;
 	const progressEl = document.getElementById("rnd-progress") as HTMLSpanElement;
@@ -410,13 +428,22 @@ const themes = [
 		titleField.style.height = `${titleField.scrollHeight + titleField.offsetHeight - titleField.clientHeight}px`;
 	};
 	titleField.addEventListener("input", growTitle);
+	// the flight challenge starts without a title: its field stays folded until asked for, and then open while it is edited
+	let titleOpen = false;
+	titleField.addEventListener("input", () => (titleOpen = true));
+	const titleAdd = document.getElementById("rnd-judul-add") as HTMLButtonElement;
+	titleAdd.addEventListener("click", () => {
+		titleOpen = true;
+		renderPreview();
+		titleField.focus();
+	});
 	document.fonts.ready.then(growTitle);
 	titleField.addEventListener("keydown", (event) => {
 		if (event.key === "Enter") event.preventDefault();
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, timer: 0, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -477,6 +504,8 @@ const themes = [
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
 		state.hitung = data.get("hitung") === "1";
+		const digits = (name: string) => Number(String(data.get(name) ?? "").replace(/\D/g, ""));
+		state.timer = data.get("lama") === "sendiri" ? Math.min(digits("jam") * 60 + digits("menit"), longestTimer) : Number(data.get("lama") ?? 0);
 		state.garis = data.get("garis") === "1";
 		state.tunggu = String(data.get("tunggu") ?? "tanya");
 		state.mode = String(data.get("mode") ?? "urut");
@@ -492,6 +521,12 @@ const themes = [
 		if (radio) radio.checked = true;
 		(control("suara") as HTMLInputElement).checked = state.suara;
 		(control("hitung") as HTMLInputElement).checked = state.hitung;
+		const lama = form.querySelector<HTMLInputElement>(`input[name="lama"][value="${state.timer}"]`);
+		control("lama").value = lama ? lama.value : "sendiri";
+		if (!lama) {
+			control("jam").value = String(Math.floor(state.timer / 60));
+			control("menit").value = String(state.timer % 60);
+		}
 		(control("garis") as HTMLInputElement).checked = state.garis;
 		control("tunggu").value = state.tunggu;
 		control("mode").value = state.mode;
@@ -966,10 +1001,11 @@ const themes = [
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.bentuk !== "baris") params.set("bentuk", state.bentuk);
 		if (state.bentuk === "bumi" && state.bola !== "warna") params.set("bola", state.bola);
-		// the countdown is on unless a link says otherwise, so links made before it existed get it
-		if (state.bentuk === "bumi" && !state.hitung) params.set("hitung", "0");
+		// the countdown is on for the flight's time unless a link says otherwise, so links made before it existed get it:
+		// hitung=0 is off, hitung=25 is 25 minutes
+		if (state.bentuk === "bumi" && (!state.hitung || state.timer)) params.set("hitung", state.hitung ? String(state.timer) : "0");
 		if (state.tata !== tataDefault(state.tema)) params.set("tata", state.tata);
-		if (state.garis !== garisDefault(state.tata)) params.set("garis", state.garis ? "1" : "0");
+		if (state.garis !== garisDefault(state.tata, state.bentuk)) params.set("garis", state.garis ? "1" : "0");
 		if (state.tunggu !== "tanya") params.set("tunggu", state.tunggu);
 		if (linkWarna()) params.set("warna", linkWarna());
 		if (state.suara) params.set("suara", "1");
@@ -1006,10 +1042,11 @@ const themes = [
 		state.bentuk = pick(params.get("bentuk"), bentuks, "baris");
 		state.bola = pick(params.get("bola"), bolas, "warna");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
-		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata);
+		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata, state.bentuk);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
 		state.suara = params.get("suara") === "1";
 		state.hitung = params.get("hitung") !== "0";
+		state.timer = /^\d{1,4}$/.test(params.get("hitung") ?? "") ? Math.min(Number(params.get("hitung")), longestTimer) : 0;
 		state.mode = pick(params.get("mode"), ["urut", "bareng"], "urut");
 		state.laju = pick(params.get("laju"), Object.keys(durations), "normal");
 		state.gaya = pick(params.get("gaya"), ["gulir", "kedip"], "gulir");
@@ -1039,6 +1076,9 @@ const themes = [
 	const labelOf = (name: string) =>
 		(form.querySelector(`input[name="${name}"]:checked ~ .rnd-theme-name`) ?? form.querySelector(`input[name="${name}"]:checked + span`))?.firstChild?.textContent?.trim() ?? "";
 
+	// the flight screen has a head only once it has a title, and the title is all that can be placed there
+	const headless = () => state.bentuk === "bumi" && !state.judul;
+
 	function renderPreview() {
 		const rows = state.lists
 			.map((list) => ({ list, pool: list.items.flatMap((item, j) => (item.on && item.text.trim() ? [j] : [])) }))
@@ -1046,10 +1086,10 @@ const themes = [
 		// Penerbangan is the globe: its screen has no rows, and its own colour choice stands in for the first list's shape
 		const flying = state.bentuk === "bumi";
 		const flight = flying && rows.length ? previewFly(rows) : undefined;
-		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${flying ? tataDefault(state.tema) : state.tata}${flying || state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
+		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${flying ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
 		previewEl.replaceChildren(
 			state.tema === "pelajarin" ? h("img", { class: "rnd-p-brand", src: brandSrc, alt: "" }) : "",
-			h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, flight ? "1 dari 1" : `${rows.length} dari ${rows.length}`)),
+			headless() ? "" : h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, flight ? "1 dari 1" : `${rows.length} dari ${rows.length}`)),
 			flight?.el ??
 				h(
 				"div",
@@ -1073,7 +1113,19 @@ const themes = [
 		(sample.querySelector("strong") as HTMLElement).textContent = state.kode;
 		sample.hidden = !state.kode;
 		(document.getElementById("rnd-swatches") as HTMLFieldSetElement).hidden = state.tema !== "kuning";
-		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning" || flying;
+		(document.getElementById("rnd-garis-row") as HTMLLabelElement).hidden = state.tema === "kuning" || headless();
+		(document.getElementById("rnd-garis-label") as HTMLSpanElement).textContent = flying ? "Garis di bawah judul" : "Garis antar baris";
+		(document.getElementById("rnd-layout") as HTMLButtonElement).hidden = headless();
+		const folded = headless() && !titleOpen;
+		const titleBox = document.getElementById("rnd-titlefield") as HTMLLabelElement;
+		titleAdd.hidden = !folded;
+		if (titleBox.hidden !== folded) {
+			titleBox.hidden = folded;
+			// a folded field has no height to measure
+			growTitle();
+		}
+		(document.getElementById("rnd-lama-field") as HTMLFieldSetElement).hidden = !state.hitung;
+		(document.getElementById("rnd-lama-sendiri") as HTMLDivElement).hidden = control("lama").value !== "sendiri";
 		// Kuning hides the rows still to come while they land one by one, so there is no mark to choose
 		(document.getElementById("rnd-tunggu-field") as HTMLFieldSetElement).hidden = (state.tema === "kuning" && state.mode === "urut") || flying;
 		// the flight screen has no rows: what places, moves and stops rows has nothing to act on there
@@ -1094,6 +1146,7 @@ const themes = [
 		state.lists = preset.lists;
 		state.bentuk = preset.bentuk ?? "baris";
 		state.titlePos = null;
+		titleOpen = false;
 		bulkOpen.clear();
 		writeTop();
 		render();
@@ -1104,6 +1157,7 @@ const themes = [
 	const setKind = (kind: string) => {
 		const flying = kind === "terbang";
 		if (flying === (state.bentuk === "bumi")) return;
+		titleOpen = false;
 		const kept = otherKind && (otherKind.bentuk === "bumi") === flying ? otherKind : null;
 		otherKind = { judul: state.judul, lists: state.lists, bentuk: state.bentuk, titlePos: state.titlePos };
 		if (kept) {
@@ -1685,7 +1739,11 @@ const themes = [
 	// "Belajar Farmakologi selama 3 jam 20 menit": the second list names what to study, the flight says for how long
 	const missionOf = (minutes: number, subject: string): (Node | string)[] =>
 		minutes ? [`Belajar ${subject ? `${subject} ` : ""}selama `, h("mark", {}, spoken(minutes))] : subject ? [`Belajar ${subject}`] : [];
-	const clockText = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+	const clockText = (seconds: number) => {
+		const hours = Math.floor(seconds / 3600);
+		const pair = (value: number) => String(value % 60).padStart(2, "0");
+		return `${hours ? `${hours}:` : ""}${pair(Math.floor(seconds / 60))}:${pair(seconds)}`;
+	};
 
 	// Penerbangan: the globe has the screen to itself. Its size is one number, its radius: past half its box it hangs
 	// from the top of the box and the rest falls below the edge, which is the dome a landed flight is shown on.
@@ -1727,6 +1785,9 @@ const themes = [
 		touched: number;
 		swallow: number;
 		glide: [number, number];
+		// push: how far a hand has turned the globe off the draw's own spin; study: the landed flight's minutes of study
+		push: [number, number];
+		study: number;
 	};
 	let fly: Fly | undefined;
 	const setFase = (f: Fly, fase: string) => {
@@ -1794,11 +1855,15 @@ const themes = [
 	};
 
 	const turnFly = (f: Fly, dx: number, dy: number) => {
-		f.view = { lat: clamp(f.view.lat + dy / f.radius, -1.48, 1.48), lon: f.view.lon - dx / f.radius };
+		// while the draw spins the globe, a hand's turn is kept apart and laid over the spin
+		if (f.fase === "mencari") f.push = [f.push[0] + dy / f.radius, f.push[1] - dx / f.radius];
+		else f.view = { lat: clamp(f.view.lat + dy / f.radius, -1.48, 1.48), lon: f.view.lon - dx / f.radius };
 		f.dirty = true;
 	};
 	// the globe plays only when nothing else has it: not during the draw, under the open pass or while texts are placed
 	const flyFree = (f: Fly) => !f.busy && passEl.hidden && stage.dataset.mode !== "layout";
+	// it can still be turned, though not zoomed, while the draw looks for its city
+	const flyTurns = (f: Fly) => flyFree(f) || f.fase === "mencari";
 	const zoomFly = (factor: number) => {
 		const f = fly;
 		if (!f || !flyFree(f)) return;
@@ -1818,12 +1883,12 @@ const themes = [
 		if (!f || stage.hidden || !f.el.isConnected) return;
 		const dt = Math.min((now - flyLast) / 1000, 0.05);
 		flyLast = now;
-		if (flyFree(f) && !f.held) {
-			if (Math.hypot(f.glide[0], f.glide[1]) > 12) {
-				turnFly(f, f.glide[0] * dt, f.glide[1] * dt);
-				f.glide = [f.glide[0] * Math.exp(-3.2 * dt), f.glide[1] * Math.exp(-3.2 * dt)];
-				f.touched = now;
-			} else if (f.home && f.loose && now - f.touched > 2000) {
+		if (!f.held && flyTurns(f) && Math.hypot(f.glide[0], f.glide[1]) > 12) {
+			turnFly(f, f.glide[0] * dt, f.glide[1] * dt);
+			f.glide = [f.glide[0] * Math.exp(-3.2 * dt), f.glide[1] * Math.exp(-3.2 * dt)];
+			f.touched = now;
+		} else if (!f.held && flyFree(f)) {
+			if (f.home && f.loose && now - f.touched > 2000) {
 				const pull = reducedMotion.matches ? 1 : 1 - Math.exp(-4.5 * dt);
 				const lon = ((((f.home.view.lon - f.view.lon) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
 				const lat = f.home.view.lat - f.view.lat;
@@ -1895,7 +1960,7 @@ const themes = [
 		let spread = 0;
 		let lastMove = 0;
 		f.box.addEventListener("pointerdown", (event) => {
-			if (!flyFree(f) || (event.pointerType === "mouse" && event.button !== 0)) return;
+			if (!flyTurns(f) || (event.pointerType === "mouse" && event.button !== 0)) return;
 			if (!held.size) moved = 0;
 			held.set(event.pointerId, [event.clientX, event.clientY]);
 			capture(f.box, event.pointerId);
@@ -1909,7 +1974,7 @@ const themes = [
 			const dx = event.clientX - was[0];
 			const dy = event.clientY - was[1];
 			held.set(event.pointerId, [event.clientX, event.clientY]);
-			if (!flyFree(f)) return;
+			if (!flyTurns(f)) return;
 			const now = performance.now();
 			if (held.size > 1) {
 				const gap = gapOf();
@@ -1972,7 +2037,7 @@ const themes = [
 	const restFly = (f: Fly, keep = false) => {
 		stopClock();
 		const origin = sharedOrigin(f.texts);
-		f.caps.textContent = `${origin ? `Dari ${origin} · ` : ""}${f.texts.length} tujuan`;
+		f.caps.textContent = origin ? `Dari ${origin}` : "\u00a0";
 		f.main.className = "rnd-fly-main";
 		f.main.removeAttribute("aria-live");
 		f.main.removeAttribute("aria-hidden");
@@ -1980,7 +2045,7 @@ const themes = [
 		f.task.replaceChildren();
 		f.more.textContent = "";
 		f.sticker.hidden = true;
-		Object.assign(f, { final: "", home: undefined, flight: undefined, drawn: 0, plane: -1, burst: 0, lines: 0, busy: false, loose: false, glide: [0, 0], dirty: true });
+		Object.assign(f, { final: "", home: undefined, flight: undefined, drawn: 0, plane: -1, burst: 0, lines: 0, busy: false, loose: false, glide: [0, 0], push: [0, 0], study: 0, dirty: true });
 		// back from a landing the globe is whole again and level, not tipped the way its dome was
 		if (!keep && f.base) {
 			f.radius = f.base;
@@ -2038,6 +2103,8 @@ const themes = [
 			touched: 0,
 			swallow: -1e4,
 			glide: [0, 0],
+			push: [0, 0],
+			study: 0,
 		};
 		el.dataset.pins = String(f.pins.length);
 		fly = f;
@@ -2050,12 +2117,13 @@ const themes = [
 	// the landed flight in words: the airports and the distance, the route, what to study for how long, and every list
 	// after the second as a line of its own
 	const nameFly = (f: Fly, finals: string[]) => {
-		const { route, minutes } = routeOf(finals[0]);
+		const { route } = routeOf(finals[0]);
 		const { from, to } = legsOf(finals[0]);
 		f.caps.textContent = from && to ? `${from.code} → ${to.code} · ${kmOf(from, to).toLocaleString("id-ID")} km` : "Tujuan hari ini";
 		f.main.removeAttribute("aria-hidden");
 		f.main.textContent = unbroken(route);
-		f.task.replaceChildren(...missionOf(minutes, finals[1] ?? ""));
+		f.study = studyTime(finals[0]);
+		f.task.replaceChildren(...missionOf(f.study, finals[1] ?? ""));
 		f.more.textContent = finals
 			.slice(2)
 			.map((value, i) => (shown[i + 2].list.label ? `${shown[i + 2].list.label}: ${value}` : value))
@@ -2077,6 +2145,7 @@ const themes = [
 		};
 		f.busy = true;
 		f.glide = [0, 0];
+		f.push = [0, 0];
 		setFase(f, "mencari");
 		f.caps.textContent = origin ? `Mencari tujuan dari ${origin}` : "Mencari tujuan";
 		const names = [...new Set(f.texts.map(nameOf))];
@@ -2102,7 +2171,9 @@ const themes = [
 		await frames(still ? 1 : duration * 1.9, (t) => {
 			if (id !== shuffleId) return;
 			const e = easeOut(t);
-			f.view = { lat: start.lat + (middle.lat - start.lat) * e, lon: start.lon + (lon - start.lon) * e };
+			const lat = start.lat + (middle.lat - start.lat) * e;
+			f.push[0] = clamp(lat + f.push[0], -1.48, 1.48) - lat;
+			f.view = { lat: lat + f.push[0], lon: start.lon + (lon - start.lon) * e + f.push[1] };
 			f.radius = size + (f.base - size) * smooth(clamp(t / 0.25, 0, 1));
 			f.lines = still ? 0 : clamp(t / 0.08, 0, 1) * clamp(3.2 * (1 - t) ** 2, 0, 1);
 			strip.style.transform = `translateY(${(-count * e * lineEm).toFixed(3)}em)`;
@@ -2116,21 +2187,28 @@ const themes = [
 		f.final = final;
 		f.home = frameFor(f, final);
 		f.flight = from && to ? { from, to } : undefined;
-		f.view = { ...middle };
+		// the landing starts from wherever a hand left the globe, and comes round to the route the short way
+		const left = { lat: clamp(middle.lat + f.push[0], -1.48, 1.48), lon: middle.lon + f.push[1] };
+		f.view = left;
+		f.glide = [0, 0];
+		f.push = [0, 0];
 		f.lines = 0;
 		nameFly(f, finals);
 		setFase(f, "mendarat");
 		thunk(f.main);
 		const home = f.home;
-		if (home)
+		if (home) {
+			const round = ((((home.view.lon - left.lon) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
 			await frames(still ? 1 : 900, (t) => {
 				if (id !== shuffleId) return;
 				const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 				f.radius = f.base + (home.radius - f.base) * e;
-				f.view = { lat: middle.lat + (home.view.lat - middle.lat) * e, lon: middle.lon };
+				f.view = { lat: left.lat + (home.view.lat - left.lat) * e, lon: left.lon + round * e };
 				f.drawn = clamp((t - 0.35) / 0.65, 0, 1);
 				f.dirty = true;
 			});
+			if (id === shuffleId) f.view = { ...home.view };
+		}
 		if (id !== shuffleId) return;
 		f.drawn = 1;
 		f.burst = still ? 1 : 0;
@@ -2166,7 +2244,8 @@ const themes = [
 		if (id !== shuffleId) return;
 		if (f.flight) f.plane = 0.06;
 		f.dirty = true;
-		const { route, minutes } = routeOf(f.final);
+		const { route } = routeOf(f.final);
+		const minutes = f.study;
 		if (!state.hitung || !minutes) return;
 		const total = minutes * 60000;
 		const end = Date.now() + total;
@@ -2197,7 +2276,8 @@ const themes = [
 	// the editor's preview: the sample route landed, on a small globe that zooms in on a short flight as a lens would
 	const previewFly = (rows: Shown[]) => {
 		const sample = sampleOf(rows[0]);
-		const { route, minutes } = routeOf(sample);
+		const { route } = routeOf(sample);
+		const minutes = studyTime(sample);
 		const { from, to } = legsOf(sample);
 		const canvas = h("canvas", { class: "rnd-p-globe", width: "360", height: "360" });
 		const el = h(
@@ -2260,12 +2340,14 @@ const themes = [
 	const buildStage = () => {
 		titleEl.textContent = state.judul;
 		titleEl.hidden = !state.judul;
+		headEl.hidden = headless();
+		(actions.querySelector("[data-act=layout]") as HTMLButtonElement).hidden = headless();
 		(kodeEl.querySelector("strong") as HTMLElement).textContent = state.kode;
 		kodeEl.hidden = !state.kode;
 		place(titleEl, state.titlePos);
-		// the flight screen has no rows to place: its head and foot sit as the theme's own placement has them, with the rule
+		// the flight screen has no rows to place: its head and foot sit as the theme's own placement has them
 		const flight = state.bentuk === "bumi";
-		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${flight ? tataDefault(state.tema) : state.tata}${flight || state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}${flight ? " rnd-fly-stage" : ""}`;
+		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${flight ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}${flight ? " rnd-fly-stage" : ""}`;
 		cue.textContent = "Ketuk atau tekan spasi untuk mengacak";
 		(document.getElementById("rnd-layout-note") as HTMLSpanElement).textContent = flight ? "Geser judul ke mana saja" : "Geser judul dan tiap baris ke mana saja";
 		stopClock();
@@ -2576,6 +2658,22 @@ const themes = [
 		}
 		return svg("svg", { viewBox: "0 0 96 30", preserveAspectRatio: "none", class: "rnd-pass-code", "aria-hidden": "true" }, ...bars);
 	};
+	// six steps round the word they count in; one that would leave the time under a minute or over a day is switched off
+	const studySteps = [-30, -10, -1, 0, 1, 10, 30];
+	const stepFits = (minutes: number) => minutes >= 1 && minutes <= longestTimer;
+	const markSteps = () => {
+		for (const button of passEl.querySelectorAll<HTMLElement>(".rnd-pass-steps button")) button.setAttribute("aria-disabled", String(!fly || !stepFits(fly.study + Number(button.dataset.step))));
+	};
+	const stepStudy = (step: number, byPointer: boolean) => {
+		const f = fly;
+		if (!f || passTorn || !f.study || !stepFits(f.study + step)) return;
+		f.study += step;
+		f.task.replaceChildren(...missionOf(f.study, passFinals[1] ?? ""));
+		(passEl.querySelector(".rnd-pass-mission > p") as HTMLElement).textContent = studyLine(f.study);
+		markSteps();
+		// a click hands the keyboard back to the stub, so Space still tears; a key press stays on its step
+		if (byPointer) passEl.querySelector<HTMLElement>(".rnd-pass-stub")?.focus({ preventScroll: true });
+	};
 	const buildPass = () => {
 		const final = passFinals[0];
 		const { route, minutes } = routeOf(final);
@@ -2609,6 +2707,20 @@ const themes = [
 			h("p", { class: "rnd-pass-tear" }, "Sobek untuk terbang"),
 		);
 		holdStub(stub);
+		const study = fly ? fly.study : studyTime(final);
+		// the countdown's length is the flight's to start with, and can be changed here until the stub is torn
+		const stepper =
+			fly && state.hitung && study && !passTorn
+				? h(
+						"div",
+						{ class: "rnd-pass-steps", role: "group", "aria-label": "Ubah lama belajar" },
+						...studySteps.map((step) =>
+							step
+								? h("button", { type: "button", "data-act": "time", "data-step": String(step), "aria-label": `${step < 0 ? "Kurangi" : "Tambah"} ${Math.abs(step)} menit` }, `${step < 0 ? "−" : "+"}${Math.abs(step)}`)
+								: h("span", {}, "menit"),
+						),
+					)
+				: "";
 		passEl.replaceChildren(
 			h(
 				"div",
@@ -2633,7 +2745,8 @@ const themes = [
 					h(
 						"div",
 						{ class: "rnd-pass-mission" },
-						h("p", {}, taskOf(final) || "Belajar sepanjang penerbangan"),
+						h("p", {}, studyLine(study) || "Belajar sepanjang penerbangan"),
+						stepper,
 						subject ? h("p", { class: "rnd-pass-subject" }, h("small", {}, subject[0]), subject[1]) : "",
 					),
 					others.length ? h("dl", { class: "rnd-pass-fields rnd-pass-lists" }, ...others.map(([label, value]) => field(label, value))) : "",
@@ -2642,6 +2755,7 @@ const themes = [
 			),
 			h("button", { type: "button", class: "rnd-pass-close", "data-act": "pass-close" }, "Tutup"),
 		);
+		markSteps();
 	};
 	// the pass slides up out of the bottom of the screen with a slight turn, and back down when closed
 	let passAnimation = 0;
@@ -2758,6 +2872,7 @@ const themes = [
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
 		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
 		passEl.querySelector(".rnd-pass-hint")?.remove();
+		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
 		rip();
 		if (!reducedMotion.matches) {
 			clouds();
@@ -3150,6 +3265,7 @@ const themes = [
 		// the click that ends a drag of the globe is not a tap
 		if (fly && performance.now() - fly.swallow < 400) return;
 		if (act === "tear") tearPass();
+		else if (act === "time") stepStudy(Number(target.closest<HTMLElement>("[data-step]")?.dataset.step ?? 0), event.detail > 0);
 		else if (act === "pass") openPass();
 		else if (act === "pass-close" || (!passEl.hidden && target.closest("#rnd-pass") && !target.closest(".rnd-pass-card"))) closePass();
 		// a tap on the ticket itself neither closes it nor draws again
@@ -3187,12 +3303,12 @@ const themes = [
 			if (event.key === "Escape" || event.key === "b" || event.key === "B") {
 				event.preventDefault();
 				closePass();
-			} else if ((event.key === " " || event.key === "Enter") && !target.closest(".rnd-pass-close")) {
+			} else if ((event.key === " " || event.key === "Enter") && !target.closest(".rnd-pass-close, .rnd-pass-steps")) {
 				event.preventDefault();
 				tearPass();
 			}
 		} else if (fly && !layout && ["+", "=", "-", "_"].includes(event.key)) zoomFly(event.key === "-" || event.key === "_" ? 0.8 : 1.25);
-		else if (fly && !layout && event.key.startsWith("Arrow") && flyFree(fly)) {
+		else if (fly && !layout && event.key.startsWith("Arrow") && flyTurns(fly)) {
 			event.preventDefault();
 			turnFly(fly, event.key === "ArrowLeft" ? 60 : event.key === "ArrowRight" ? -60 : 0, event.key === "ArrowUp" ? 60 : event.key === "ArrowDown" ? -60 : 0);
 			fly.loose = true;
@@ -3208,7 +3324,7 @@ const themes = [
 		else if ((event.key === "p" || event.key === "P") && stage.dataset.state !== "shuffling") {
 			// layout mode sends the flight back to waiting: a stray key must not drop one that has taken off
 			if (layout) leaveLayout();
-			else if (fly?.fase !== "lepas" && fly?.fase !== "terbang") setLayoutMode(true);
+			else if (!headless() && fly?.fase !== "lepas" && fly?.fase !== "terbang") setLayoutMode(true);
 		}
 	});
 
@@ -5807,6 +5923,61 @@ const themes = [
 		margin: 0;
 	}
 
+	.rnd-pass :global(.rnd-pass-steps) {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.5rem;
+	}
+
+	.rnd-pass :global(.rnd-pass-steps[inert]) {
+		visibility: hidden;
+	}
+
+	.rnd-pass :global(.rnd-pass-steps span) {
+		flex: 1;
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-align: center;
+		text-transform: uppercase;
+		color: #6b6b6b;
+	}
+
+	.rnd-pass :global(.rnd-pass-steps button) {
+		min-width: 3rem;
+		min-height: 2.5rem;
+		padding: 0 0.55rem;
+		border: 2px solid #111;
+		border-radius: 999px;
+		background: #fff;
+		box-shadow: 2px 2px 0 #111;
+		font: inherit;
+		font-size: 0.95rem;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		color: #111;
+		cursor: pointer;
+	}
+
+	.rnd-pass :global(.rnd-pass-steps button:active:not([aria-disabled="true"])) {
+		box-shadow: none;
+		transform: translate(2px, 2px);
+	}
+
+	.rnd-pass :global(.rnd-pass-steps button:focus-visible) {
+		outline: 3px solid #111;
+		outline-offset: 2px;
+	}
+
+	.rnd-pass :global(.rnd-pass-steps button[aria-disabled="true"]) {
+		border-color: rgb(17 17 17 / 0.3);
+		background: none;
+		box-shadow: none;
+		color: rgb(17 17 17 / 0.35);
+		cursor: default;
+	}
+
 	.rnd-pass :global(.rnd-pass-subject) {
 		margin-top: 0.45rem !important;
 		padding-top: 0.45rem;
@@ -5964,6 +6135,22 @@ const themes = [
 
 		.rnd-pass :global(.rnd-pass-stub .rnd-pass-fields) {
 			display: none;
+		}
+
+		/* six steps share the ticket's width: the word between them gives way to a gap */
+		.rnd-pass :global(.rnd-pass-steps) {
+			gap: 0.25rem;
+		}
+
+		.rnd-pass :global(.rnd-pass-steps span) {
+			flex: 0 0 0.3rem;
+			font-size: 0;
+		}
+
+		.rnd-pass :global(.rnd-pass-steps button) {
+			flex: 1;
+			min-width: 0;
+			padding: 0;
 		}
 
 		.rnd-pass :global(.rnd-pass-code) {
@@ -6457,6 +6644,52 @@ const themes = [
 		font-weight: 400;
 		line-height: 1.35;
 		color: var(--pencil);
+	}
+
+	.rnd-judul-add {
+		display: block;
+		margin-bottom: 1.5rem;
+	}
+
+	.rnd-lama .rnd-seg {
+		flex-wrap: wrap;
+		border-radius: 1.3rem;
+		background: #e8e8e8;
+	}
+
+	.rnd-lama .rnd-hint {
+		margin-top: 0.5rem;
+	}
+
+	.rnd-lama-sendiri {
+		display: flex;
+		gap: 1rem;
+		margin-top: 0.75rem;
+	}
+
+	.rnd-lama-sendiri[hidden],
+	.rnd-head[hidden] {
+		display: none;
+	}
+
+	.rnd-lama-sendiri label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.95rem;
+		font-weight: 600;
+	}
+
+	.rnd-lama-sendiri input {
+		width: 4rem;
+		min-height: 2.6rem;
+		border: 1px solid #d6d6d6;
+		border-radius: 0.5rem;
+		background: #fff;
+		font-size: 1.05rem;
+		font-weight: 700;
+		text-align: center;
+		color: var(--ink);
 	}
 
 	.rnd-baru {
