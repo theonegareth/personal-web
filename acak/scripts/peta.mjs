@@ -1,6 +1,6 @@
 // Packs Natural Earth 110m countries (world-atlas) into the small module the acak globe draws from.
 // usage: node acak/scripts/peta.mjs <absolute deps dir> acak/src/data/peta.ts
-// The deps dir is any folder where `npm install d3-geo@3 topojson-client@3 world-atlas@2` was run: the site itself
+// The deps dir is any folder where `npm install d3-geo@3.1.2 topojson-client@3.1.0 world-atlas@2.0.2` was run: the site itself
 // needs none of them, so they stay out of package.json.
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
