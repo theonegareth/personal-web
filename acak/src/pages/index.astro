@@ -3219,18 +3219,37 @@ const themes = [
 			navigator.vibrate?.(8);
 		}
 	};
-	// the stub tears as far as the finger pulls it, and stays there when let go: paper does not mend. Pulled all the
-	// way it comes off in the hand; let go past the middle of the line, the rest gives way by itself.
+	// the stub folded over along its perforation onto the ticket: 0 is flat, 1 right over, and below 0 it is bent back
+	const foldStub = (stub: HTMLElement, fold: number) => {
+		const turn = 160 * fold;
+		stub.style.transform = fold ? `perspective(1100px) ${upright.matches ? `rotateX(${turn.toFixed(1)}deg)` : `rotateY(${(-turn).toFixed(1)}deg)`}` : "";
+		stub.style.filter = fold ? `brightness(${(1 - 0.1 * Math.sin(Math.min(Math.abs(turn), 180) * radians)).toFixed(3)})` : "";
+		// folded past upright it shows its blank back
+		stub.classList.toggle("rnd-pass-back", Math.abs(turn) > 90);
+	};
+	// let go of, a folded stub swings back past flat and settles
+	const unfoldStub = (stub: HTMLElement, from: number) => frames(reducedMotion.matches ? 1 : 360, (t) => foldStub(stub, t < 1 ? from * Math.cos(1.25 * Math.PI * t) * (1 - t) ** 1.2 : 0));
+	// The stub does what the hand does. Pushed towards the ticket it folds over along its perforation, as far as it is
+	// pushed, and swings back when let go: the crease a ticket is given before it is torn. Pulled any other way it
+	// tears as far as it is pulled, and stays there when let go: paper does not mend. Pulled all the way it comes off
+	// in the hand; let go past the middle of the line, the rest gives way by itself.
+	let creased = false;
 	const holdStub = (stub: HTMLElement) => {
 		let from: [number, number] | null = null;
 		let had = 0;
+		let move = "";
+		let folded = 0;
+		let settling = false;
 		nicksOpen = 0;
 		torn = 0;
 		stubPull = [0, 0];
+		creased = false;
 		stub.addEventListener("pointerdown", (event) => {
-			if (passTorn) return;
+			if (passTorn || settling) return;
 			from = [event.clientX, event.clientY];
 			had = torn;
+			move = "";
+			folded = 0;
 			capture(stub, event.pointerId);
 			stub.classList.add("rnd-pass-held");
 		});
@@ -3238,19 +3257,37 @@ const themes = [
 			if (!from || passTorn) return;
 			const dx = event.clientX - from[0];
 			const dy = event.clientY - from[1];
-			// the whole line takes a pull of two fifths of its length, whichever way the finger goes
-			const reach = clamp(0.4 * (upright.matches ? stub.offsetWidth : stub.offsetHeight) * passScale, 140, 260);
-			stubPull = [dx * 0.12, dy * 0.12];
-			openStub(stub, clamp(had + Math.hypot(dx, dy) / reach, 0, 1));
-			if (torn >= 1) tearPass();
+			const far = Math.hypot(dx, dy);
+			// towards the ticket is left on a wide screen and up on an upright phone
+			const push = upright.matches ? -dy : -dx;
+			// a whole stub that sets off towards the ticket, even at a slant, is being folded
+			if (!move && far >= 6) move = !torn && push > 0.35 * far ? "fold" : "tear";
+			if (move === "fold") {
+				const was = folded;
+				folded = clamp(push / ((upright.matches ? stub.offsetHeight : stub.offsetWidth) * passScale), 0, 1);
+				if (!was && folded) crease();
+				foldStub(stub, folded);
+			} else if (move === "tear") {
+				// the whole line takes a pull of two fifths of its length
+				const reach = clamp(0.4 * (upright.matches ? stub.offsetWidth : stub.offsetHeight) * passScale, 140, 260);
+				stubPull = [dx * 0.12, dy * 0.12];
+				openStub(stub, clamp(had + far / reach, 0, 1));
+				if (torn >= 1) tearPass();
+			}
 		});
-		const drop = (event: PointerEvent) => {
+		const drop = async (event: PointerEvent) => {
 			if (!from) return;
 			from = null;
 			if (passTorn) return;
+			if (move) stubLet = performance.now();
+			if (move === "fold") {
+				creased = true;
+				settling = true;
+				await unfoldStub(stub, folded);
+				settling = false;
+			}
 			stub.classList.remove("rnd-pass-held");
-			if (!torn) return;
-			stubLet = performance.now();
+			if (move !== "tear" || !torn) return;
 			stubPull = [0, 0];
 			if (torn >= 0.6 && event.type === "pointerup") tearPass();
 			else openStub(stub, torn);
@@ -3358,18 +3395,12 @@ const themes = [
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
 		passEl.querySelector(".rnd-pass-hint")?.remove();
 		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
-		if (!reducedMotion.matches && !torn) {
+		if (!reducedMotion.matches && !torn && !creased) {
 			// a ticket is creased before it is torn: the stub folds over along its perforation onto the ticket, swings
-			// back past flat and settles. A stub already pulled open is past that.
+			// back past flat and settles. A stub already folded by hand, or pulled open, is past that.
 			crease();
-			await frames(520, (t) => {
-				const back = (t - 0.42) / 0.58;
-				const fold = t < 0.42 ? Math.sin((Math.PI / 2) * (t / 0.42)) : t < 1 ? Math.cos(1.25 * Math.PI * back) * (1 - back) ** 1.2 : 0;
-				stub.style.transform = fold ? `perspective(1100px) ${upright.matches ? `rotateX(${(150 * fold).toFixed(1)}deg)` : `rotateY(${(-150 * fold).toFixed(1)}deg)`}` : "";
-				stub.style.filter = fold ? `brightness(${(1 - 0.1 * Math.sin(Math.min(Math.abs(fold) * 150, 180) * radians)).toFixed(3)})` : "";
-				// folded past upright it shows its blank back
-				stub.classList.toggle("rnd-pass-back", Math.abs(fold) * 150 > 90);
-			});
+			await frames(220, (t) => foldStub(stub, Math.sin((Math.PI / 2) * t)));
+			await unfoldStub(stub, 1);
 		}
 		if (!reducedMotion.matches) {
 			// what a pull left whole tears by itself, in the small jerks paper gives way in
