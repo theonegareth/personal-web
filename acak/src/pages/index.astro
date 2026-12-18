@@ -2222,6 +2222,8 @@ const themes = [
 	// the globe turns by itself while it waits, glides on after a flick, and a landed flight left off-centre comes back
 	let flyFrame = 0;
 	let flyLast = 0;
+	// a still globe's stars are redrawn 25 times a second, which the twinkle does not need more of
+	let skyLast = 0;
 	const loopFly = (now: number) => {
 		flyFrame = 0;
 		const f = fly;
@@ -2253,7 +2255,10 @@ const themes = [
 			drawFly(f);
 		}
 		// the stars twinkle whether or not the globe moves; with motion reduced they are drawn only when it does
-		if (f.width && (drawn || (state.bintang && !reducedMotion.matches))) paintSky(f, now);
+		if (f.width && (drawn || (state.bintang && !reducedMotion.matches && now - skyLast >= 40))) {
+			skyLast = now;
+			paintSky(f, now);
+		}
 		flyFrame = requestAnimationFrame(loopFly);
 	};
 	const runFly = () => {
@@ -2712,6 +2717,7 @@ const themes = [
 		fly = undefined;
 		passFinals = [];
 		passTorn = false;
+		wholeStub();
 		passOpen.hidden = true;
 		closePass(true);
 		rowsEl.replaceChildren(
@@ -3164,6 +3170,15 @@ const themes = [
 	let stubPull: [number, number] = [0, 0];
 	// when a pull was last let go: the click that follows it is not a tap
 	let stubLet = -1e4;
+	// a stub folded by hand needs no crease from a tap; one that is still swinging back is waited for
+	let creased = false;
+	let stubSettles: Promise<void> | undefined;
+	// a new flight's ticket has a whole stub; the same flight's keeps its tear when the pass is opened again
+	const wholeStub = () => {
+		nicksOpen = 0;
+		torn = 0;
+		creased = false;
+	};
 	const scrap = (stub: HTMLElement, share: number) => {
 		const bit = h("i", { class: "rnd-pass-scrap", "aria-hidden": "true" });
 		const across = upright.matches;
@@ -3202,10 +3217,16 @@ const themes = [
 			el.style[across ? "top" : "left"] = `${off.toFixed(1)}px`;
 			return el;
 		};
-		passEl.style.setProperty("--rnd-pass-torn", stub ? "0" : "1");
+		for (const old of passEl.querySelectorAll(".rnd-pass-teeth")) old.remove();
+		passEl.style.setProperty("--rnd-pass-torn", stub ? torn.toFixed(3) : "1");
 		main.after(place(teeth(length, across, 1), (across ? main.offsetLeft : main.offsetTop) + round, (across ? main.offsetTop + main.offsetHeight : main.offsetLeft + main.offsetWidth) - 5.5));
 		stub?.append(place(teeth(length, across, -1), round - 3, -9.5));
+		// a stub torn into before the pass was closed comes back torn as far
+		if (stub && torn && !passTorn) openStub(stub, torn);
 	};
+	upright.addEventListener("change", () => {
+		if (!passEl.hidden) toothPass();
+	});
 	const openStub = (stub: HTMLElement, share: number) => {
 		torn = Math.max(torn, share);
 		stub.classList.toggle("rnd-pass-nicked", torn > 0);
@@ -3214,7 +3235,7 @@ const themes = [
 		passEl.style.setProperty("--rnd-pass-torn", torn.toFixed(3));
 		for (const open = Math.floor(torn * nicks + 1e-6); nicksOpen < open; nicksOpen++) {
 			ripBit(nicksOpen);
-			if (nicksOpen % 4 !== 1) continue;
+			if (nicksOpen % 4 !== 1 || reducedMotion.matches) continue;
 			scrap(stub, (nicksOpen + 0.5) / nicks);
 			navigator.vibrate?.(8);
 		}
@@ -3233,20 +3254,18 @@ const themes = [
 	// pushed, and swings back when let go: the crease a ticket is given before it is torn. Pulled any other way it
 	// tears as far as it is pulled, and stays there when let go: paper does not mend. Pulled all the way it comes off
 	// in the hand; let go past the middle of the line, the rest gives way by itself.
-	let creased = false;
 	const holdStub = (stub: HTMLElement) => {
 		let from: [number, number] | null = null;
+		// the one finger the stub follows: another that lands on it is not listened to
+		let finger = -1;
 		let had = 0;
 		let move = "";
 		let folded = 0;
-		let settling = false;
-		nicksOpen = 0;
-		torn = 0;
 		stubPull = [0, 0];
-		creased = false;
 		stub.addEventListener("pointerdown", (event) => {
-			if (passTorn || settling) return;
+			if (passTorn || from || stubSettles) return;
 			from = [event.clientX, event.clientY];
+			finger = event.pointerId;
 			had = torn;
 			move = "";
 			folded = 0;
@@ -3254,18 +3273,19 @@ const themes = [
 			stub.classList.add("rnd-pass-held");
 		});
 		stub.addEventListener("pointermove", (event) => {
-			if (!from || passTorn) return;
+			if (!from || passTorn || event.pointerId !== finger) return;
 			const dx = event.clientX - from[0];
 			const dy = event.clientY - from[1];
 			const far = Math.hypot(dx, dy);
 			// towards the ticket is left on a wide screen and up on an upright phone
 			const push = upright.matches ? -dy : -dx;
 			// a whole stub that sets off towards the ticket, even at a slant, is being folded
-			if (!move && far >= 6) move = !torn && push > 0.35 * far ? "fold" : "tear";
+			if (!move && far >= 6) {
+				move = !torn && push > 0.35 * far ? "fold" : "tear";
+				if (move === "fold") crease();
+			}
 			if (move === "fold") {
-				const was = folded;
 				folded = clamp(push / ((upright.matches ? stub.offsetHeight : stub.offsetWidth) * passScale), 0, 1);
-				if (!was && folded) crease();
 				foldStub(stub, folded);
 			} else if (move === "tear") {
 				// the whole line takes a pull of two fifths of its length
@@ -3276,15 +3296,17 @@ const themes = [
 			}
 		});
 		const drop = async (event: PointerEvent) => {
-			if (!from) return;
+			if (!from || event.pointerId !== finger) return;
 			from = null;
 			if (passTorn) return;
 			if (move) stubLet = performance.now();
 			if (move === "fold") {
 				creased = true;
-				settling = true;
-				await unfoldStub(stub, folded);
-				settling = false;
+				stubSettles = unfoldStub(stub, folded);
+				await stubSettles;
+				stubSettles = undefined;
+				// a tap or a key may have started the tear while it swung back
+				if (passTorn) return;
 			}
 			stub.classList.remove("rnd-pass-held");
 			if (move !== "tear" || !torn) return;
@@ -3392,6 +3414,7 @@ const themes = [
 		if (passTorn || passEl.hidden || !stub || !main) return;
 		passTorn = true;
 		const id = shuffleId;
+		await stubSettles;
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
 		passEl.querySelector(".rnd-pass-hint")?.remove();
 		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
@@ -3429,7 +3452,8 @@ const themes = [
 		}
 		stub.remove();
 		if (id !== shuffleId) return;
-		await closePass();
+		// a pass closed mid-tear and opened again is a new one: it stays up
+		if (main.isConnected) await closePass();
 		takeOff(id);
 	};
 
@@ -3512,6 +3536,7 @@ const themes = [
 		actions.hidden = true;
 		passFinals = [];
 		passTorn = false;
+		wholeStub();
 		passOpen.hidden = true;
 		closePass(true);
 		resetRows(true);
