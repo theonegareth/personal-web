@@ -1753,6 +1753,7 @@ const themes = [
 		box: HTMLElement;
 		canvas: HTMLCanvasElement;
 		ctx: CanvasRenderingContext2D;
+		sky: CanvasRenderingContext2D;
 		caps: HTMLElement;
 		main: HTMLElement;
 		task: HTMLElement;
@@ -1770,6 +1771,10 @@ const themes = [
 		ink: string;
 		paper: string;
 		font: string;
+		// night: the paper is dark, so the stars are light; tinted: it has a colour of its own, so they are not yellow
+		night: boolean;
+		tinted: boolean;
+		skyAt: [number, number];
 		fase: string;
 		final: string;
 		home?: { radius: number; view: Spot };
@@ -1824,6 +1829,92 @@ const themes = [
 		const away = !other || at[0] >= other[0];
 		const right = away ? at[0] + 26 + tag.offsetWidth <= f.width || at[0] - 26 - tag.offsetWidth < 0 : at[0] - 26 - tag.offsetWidth < 0 && at[0] + 26 + tag.offsetWidth <= f.width;
 		tag.style.transform = `translate(${(at[0] + (right ? 20 : -20)).toFixed(1)}px, ${at[1].toFixed(1)}px) translate(${right ? "0" : "-100%"}, -50%)`;
+	};
+
+	// the sky the globe hangs in: a glow off its rim, and stars that twinkle and slide a little as the globe is turned
+	const skyStars = (() => {
+		let seed = 20261218;
+		const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+		return Array.from({ length: 150 }, () => ({ x: next(), y: next(), depth: 0.04 + 0.12 * next(), kind: next(), size: next(), phase: 2 * Math.PI * next(), pace: 0.7 + 1.9 * next() }));
+	})();
+	const wrap = (value: number, size: number) => ((value % size) + size) % size;
+	const paintSky = (f: Fly, now: number) => {
+		const ctx = f.sky;
+		const { width, height, radius } = f;
+		const cx = width / 2;
+		const cy = centreY(f);
+		const colour = state.bola === "warna";
+		ctx.clearRect(0, 0, width, height);
+		// the glow is as wide as the box leaves room for above the globe, so the box's edge never cuts it
+		const rim = radius + Math.min(radius * 0.15, cy - radius);
+		const glow = ctx.createRadialGradient(cx, cy, radius, cx, cy, rim);
+		glow.addColorStop(0, colour ? (f.tinted ? "rgb(255 255 255 / 0.7)" : "rgb(120 190 250 / 0.7)") : f.ink);
+		glow.addColorStop(1, colour ? (f.tinted ? "rgb(255 255 255 / 0)" : "rgb(120 190 250 / 0)") : "transparent");
+		ctx.globalAlpha = colour ? 1 : 0.16;
+		ctx.fillStyle = glow;
+		ctx.beginPath();
+		ctx.arc(cx, cy, rim, 0, 2 * Math.PI);
+		ctx.arc(cx, cy, radius, 0, 2 * Math.PI, true);
+		ctx.fill();
+
+		const still = reducedMotion.matches;
+		const slide = [f.skyAt[0] - f.view.lon, f.view.lat - f.skyAt[1]];
+		f.skyAt = [f.view.lon, f.view.lat];
+		const pad = 20;
+		const light = f.night ? "#fff" : f.ink;
+		const gold = f.night ? f.ink : f.tinted ? "#fff" : "#ffd23f";
+		ctx.lineCap = "round";
+		ctx.lineJoin = "round";
+		const count = clamp(Math.round((width * height) / 7500), 40, skyStars.length);
+		for (let i = 0; i < count; i++) {
+			const star = skyStars[i];
+			const reach = star.depth * f.base;
+			const x = wrap(star.x * width - f.view.lon * reach, width + 2 * pad) - pad;
+			const y = wrap(star.y * height + f.view.lat * reach, height + 2 * pad) - pad;
+			const r = star.kind < 0.08 ? 8 + 5 * star.size : star.kind < 0.3 ? 3.5 + 2.5 * star.size : 0.9 + star.size;
+			if (Math.hypot(x - cx, y - cy) < radius * 1.06 + r) continue;
+			const glint = still ? 0.85 : 0.62 + 0.38 * Math.sin((now / 1000) * star.pace + star.phase);
+			// a globe spun fast leaves the stars streaking behind it
+			const tail = [clamp(slide[0] * reach * 4, -40, 40), clamp(slide[1] * reach * 4, -40, 40)];
+			if (Math.hypot(tail[0], tail[1]) > 2) {
+				ctx.globalAlpha = 0.4 * glint;
+				ctx.strokeStyle = light;
+				ctx.lineWidth = Math.min(r, 2.2);
+				ctx.beginPath();
+				ctx.moveTo(x, y);
+				ctx.lineTo(x - tail[0], y - tail[1]);
+				ctx.stroke();
+			}
+			if (star.kind >= 0.3) {
+				ctx.globalAlpha = (f.night ? 0.95 : 0.5) * glint;
+				ctx.fillStyle = light;
+				ctx.beginPath();
+				ctx.arc(x, y, r, 0, 2 * Math.PI);
+				ctx.fill();
+				continue;
+			}
+			// four points, drawn in between them towards the middle
+			const big = star.kind < 0.08;
+			const reachOut = r * (still ? 1 : 0.86 + 0.14 * glint);
+			ctx.beginPath();
+			ctx.moveTo(x, y - reachOut);
+			for (let k = 1; k <= 4; k++) {
+				const to = (k * Math.PI) / 2 - Math.PI / 2;
+				const bend = to - Math.PI / 4;
+				ctx.quadraticCurveTo(x + reachOut * 0.2 * Math.cos(bend), y + reachOut * 0.2 * Math.sin(bend), x + reachOut * Math.cos(to), y + reachOut * Math.sin(to));
+			}
+			ctx.closePath();
+			ctx.globalAlpha = big ? (f.night ? glint : 1) : (f.night ? 1 : 0.8) * glint;
+			ctx.fillStyle = big ? gold : light;
+			ctx.fill();
+			if (big && !f.night) {
+				ctx.strokeStyle = f.ink;
+				ctx.lineWidth = 2;
+				ctx.stroke();
+			}
+		}
+		ctx.globalAlpha = 1;
+		f.el.dataset.stars = String(count);
 	};
 
 	const drawFly = (f: Fly) => {
@@ -1906,10 +1997,13 @@ const themes = [
 				f.dirty = true;
 			}
 		}
-		if (f.dirty && f.width) {
+		const drawn = f.dirty && f.width > 0;
+		if (drawn) {
 			f.dirty = false;
 			drawFly(f);
 		}
+		// the stars twinkle whether or not the globe moves; with motion reduced they are drawn only when it does
+		if (f.width && (drawn || !reducedMotion.matches)) paintSky(f, now);
 		flyFrame = requestAnimationFrame(loopFly);
 	};
 	const runFly = () => {
@@ -1923,9 +2017,11 @@ const themes = [
 		const height = f.box.clientHeight;
 		if (fly !== f || !width || !height) return;
 		const ratio = Math.min(devicePixelRatio || 1, 2);
-		f.canvas.width = Math.round(width * ratio);
-		f.canvas.height = Math.round(height * ratio);
-		f.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+		for (const ctx of [f.ctx, f.sky]) {
+			ctx.canvas.width = Math.round(width * ratio);
+			ctx.canvas.height = Math.round(height * ratio);
+			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+		}
 		const was = f.base;
 		f.width = width;
 		f.height = height;
@@ -1941,6 +2037,12 @@ const themes = [
 		f.ink = style.color;
 		f.paper = style.getPropertyValue("--rnd-bg").trim() || "#fff";
 		f.font = style.fontFamily;
+		// the canvas hands a colour back as #rrggbb, however the stylesheet wrote it
+		f.sky.fillStyle = f.paper;
+		const [red, green, blue] = [1, 3, 5].map((i) => parseInt(String(f.sky.fillStyle).slice(i, i + 2), 16));
+		f.night = 0.299 * red + 0.587 * green + 0.114 * blue < 110;
+		f.tinted = Math.max(red, green, blue) - Math.min(red, green, blue) > 60;
+		f.skyAt = [f.view.lon, f.view.lat];
 		f.dirty = true;
 		runFly();
 	};
@@ -2061,6 +2163,7 @@ const themes = [
 	const buildFly = (row: Shown) => {
 		const texts = wheelSlices(row).map((j) => row.list.items[j].text);
 		const canvas = h("canvas", { class: "rnd-fly-globe", "aria-hidden": "true" });
+		const sky = h("canvas", { class: "rnd-fly-sky", "aria-hidden": "true" });
 		const caps = h("p", { class: "rnd-fly-caps" });
 		const main = h("p", { class: "rnd-fly-main" });
 		const task = h("p", { class: "rnd-fly-task" });
@@ -2069,7 +2172,7 @@ const themes = [
 		const fromTag = h("span", { class: "rnd-fly-tag", "aria-hidden": "true" });
 		const toTag = h("span", { class: "rnd-fly-tag rnd-fly-tag-to", "aria-hidden": "true" });
 		const note = h("p", { class: "rnd-fly-note", "aria-hidden": "true" }, "seret aku,", h("br"), "aku bisa diputar!", svg("svg", { viewBox: "0 0 90 62" }, svg("path", { d: "M84 4C82 34 54 50 10 48M28 34L8 48l20 10" })));
-		const box = h("div", { class: "rnd-fly-box" }, canvas, fromTag, toTag, sticker, note);
+		const box = h("div", { class: "rnd-fly-box" }, sky, canvas, fromTag, toTag, sticker, note);
 		const el = h("div", { class: "rnd-row rnd-fly" }, box, h("div", { class: "rnd-fly-panel" }, caps, main, task, more));
 		const origin = spotOf(sharedOrigin(texts));
 		const f: Fly = {
@@ -2077,6 +2180,7 @@ const themes = [
 			box,
 			canvas,
 			ctx: canvas.getContext("2d") as CanvasRenderingContext2D,
+			sky: sky.getContext("2d") as CanvasRenderingContext2D,
 			caps,
 			main,
 			task,
@@ -2094,6 +2198,9 @@ const themes = [
 			ink: "#111",
 			paper: "#fff",
 			font: "sans-serif",
+			night: false,
+			tinted: false,
+			skyAt: [0, 0],
 			fase: "menunggu",
 			final: "",
 			drawn: 0,
@@ -6359,6 +6466,7 @@ const themes = [
 		cursor: grabbing;
 	}
 
+	.rnd-rows :global(.rnd-fly-sky),
 	.rnd-rows :global(.rnd-fly-globe) {
 		position: absolute;
 		inset: 0;
