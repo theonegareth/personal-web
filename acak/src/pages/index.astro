@@ -162,8 +162,18 @@ const themes = [
 							<div class="rnd-seg">
 								<label><input type="radio" name="bola" value="warna" checked /><span>Berwarna</span></label>
 								<label><input type="radio" name="bola" value="polos" /><span>Polos</span></label>
+								<label><input type="radio" name="bola" value="medan" /><span>Medan</span></label>
+								<label><input type="radio" name="bola" value="satelit" /><span>Satelit</span></label>
 							</div>
 						</fieldset>
+						<label class="rnd-toggle-row" id="rnd-bintang-row" hidden>
+							<span>Bintang di sekitar bola dunia</span>
+							<input type="checkbox" name="bintang" value="1" class="rnd-switch" checked />
+						</label>
+						<label class="rnd-toggle-row" id="rnd-pin-row" hidden>
+							<span>Titik kota di bola dunia</span>
+							<input type="checkbox" name="pin" value="1" class="rnd-switch" />
+						</label>
 						<fieldset class="rnd-seg-field rnd-seg-wide" id="rnd-tata-field">
 							<legend class="rnd-caps">Tata letak</legend>
 							<div class="rnd-seg">
@@ -287,7 +297,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; timer: number; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; bintang: boolean; pin: boolean; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; timer: number; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -310,7 +320,7 @@ const themes = [
 	const brandSrc = "/brand/pelajarin.png";
 	const tatas = ["kiri", "tengah", "kanan", "rata"];
 	const bentuks = ["baris", "roda", "bumi"];
-	const bolas = ["warna", "polos"];
+	const bolas = ["warna", "polos", "medan", "satelit"];
 	// a new screen starts centred; a link without tata= opens as such links were made: Kuning centred, the others on the left
 	const tataDefault = (tema: string) => (tema === "kuning" ? "tengah" : "kiri");
 	// links made before garis= had lines in every placement but tengah; the flight screen has one only when asked
@@ -319,7 +329,7 @@ const themes = [
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "tata", "garis", "tunggu", "warna", "gaya", "suara", "hitung", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "bintang", "pin", "tata", "garis", "tunggu", "warna", "gaya", "suara", "hitung", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -444,7 +454,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, timer: 0, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", bintang: true, pin: false, tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, timer: 0, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -501,6 +511,8 @@ const themes = [
 		state.tema = String(data.get("tema") ?? "catatan");
 		state.bentuk = String(data.get("bentuk") ?? "baris");
 		state.bola = String(data.get("bola") ?? "warna");
+		state.bintang = data.get("bintang") === "1";
+		state.pin = data.get("pin") === "1";
 		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
@@ -535,6 +547,8 @@ const themes = [
 		control("tema").value = state.tema;
 		control("bentuk").value = state.bentuk;
 		control("bola").value = state.bola;
+		(control("bintang") as HTMLInputElement).checked = state.bintang;
+		(control("pin") as HTMLInputElement).checked = state.pin;
 		control("jenis").value = state.bentuk === "bumi" ? "terbang" : "acak";
 		control("tata").value = state.tata;
 		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
@@ -1002,6 +1016,9 @@ const themes = [
 		if (state.tema !== "catatan") params.set("tema", state.tema);
 		if (state.bentuk !== "baris") params.set("bentuk", state.bentuk);
 		if (state.bentuk === "bumi" && state.bola !== "warna") params.set("bola", state.bola);
+		// the stars are there and the city pins are not, unless a link says otherwise
+		if (state.bentuk === "bumi" && !state.bintang) params.set("bintang", "0");
+		if (state.bentuk === "bumi" && state.pin) params.set("pin", "1");
 		// the countdown is on for the flight's time unless a link says otherwise, so links made before it existed get it:
 		// hitung=0 is off, hitung=25 is 25 minutes
 		if (state.bentuk === "bumi" && (!state.hitung || state.timer)) params.set("hitung", state.hitung ? String(state.timer) : "0");
@@ -1042,6 +1059,8 @@ const themes = [
 		state.tema = pick(params.get("tema"), temas, params.has("warna") ? "kuning" : "catatan");
 		state.bentuk = pick(params.get("bentuk"), bentuks, "baris");
 		state.bola = pick(params.get("bola"), bolas, "warna");
+		state.bintang = params.get("bintang") !== "0";
+		state.pin = params.get("pin") === "1";
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
 		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata, state.bentuk);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
@@ -1135,7 +1154,7 @@ const themes = [
 		(document.getElementById("rnd-roda-hint") as HTMLParagraphElement).hidden = state.bentuk !== "roda";
 		(document.getElementById("rnd-terbang-hint") as HTMLElement).hidden = !flying;
 		(document.getElementById("rnd-bentuk-field") as HTMLFieldSetElement).hidden = flying;
-		(document.getElementById("rnd-bola-field") as HTMLFieldSetElement).hidden = !flying;
+		for (const id of ["rnd-bola-field", "rnd-bintang-row", "rnd-pin-row"]) (document.getElementById(id) as HTMLElement).hidden = !flying;
 		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = (flying ? [labelOf("tema"), `Bola dunia ${labelOf("bola").toLowerCase()}`] : [labelOf("tema"), state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")])
 			.filter(Boolean)
 			.join(" · ");
@@ -1491,7 +1510,9 @@ const themes = [
 		cy: number;
 		radius: number;
 		view: Spot;
-		colour: boolean;
+		// style: the editor's globe (warna, polos, medan, satelit); photo: the picture of the Earth is drawn underneath
+		style: string;
+		photo: boolean;
 		ink: string;
 		paper: string;
 		font: string;
@@ -1512,11 +1533,12 @@ const themes = [
 	const paintGlobe = (ctx: CanvasRenderingContext2D, s: Scene) => {
 		const { points, seam, arcs, inks, grid, dots } = worldOf();
 		const { cx, cy, radius, view } = s;
+		const colour = s.style !== "polos";
 		const sinLat = Math.sin(view.lat);
 		const cosLat = Math.cos(view.lat);
 		const sinLon = Math.sin(view.lon);
 		const cosLon = Math.cos(view.lon);
-		const [first, last] = s.colour ? [0, dots[0]] : [dots[0], dots[0] + dots[1]];
+		const [first, last] = colour ? [0, dots[0]] : [dots[0], dots[0] + dots[1]];
 		for (let i = first * 3; i < last * 3; i += 3) {
 			const out = cosLon * points[i] + sinLon * points[i + 1];
 			turned[i] = cx + radius * (cosLon * points[i + 1] - sinLon * points[i]);
@@ -1557,8 +1579,22 @@ const themes = [
 				}
 			ctx.globalAlpha = 1;
 		}
+		// the 180° meridian cuts Russia and the ice in two in the file; those cuts are not borders
+		const borders = () => {
+			ctx.beginPath();
+			for (const [start, length] of arcs) {
+				let pen = false;
+				for (let k = 0; k < length; k++) {
+					const n = start + k;
+					const shows = turned[n * 3 + 2] > 0;
+					if (shows && pen && !(seam[n] && seam[n - 1])) ctx.lineTo(turned[n * 3], turned[n * 3 + 1]);
+					else if (shows) ctx.moveTo(turned[n * 3], turned[n * 3 + 1]);
+					pen = shows;
+				}
+			}
+		};
 		disc();
-		if (s.colour) {
+		if (s.style === "warna") {
 			const sea = ctx.createRadialGradient(cx - 0.3 * radius, cy - 0.4 * radius, 0, cx - 0.1 * radius, cy - 0.1 * radius, 1.3 * radius);
 			sea.addColorStop(0, "#ddf2ff");
 			sea.addColorStop(0.55, "#bfe4ff");
@@ -1585,20 +1621,27 @@ const themes = [
 				ctx.fillStyle = mapInks[ink];
 				ctx.fill("evenodd");
 			});
-			// the 180° meridian cuts Russia and the ice in two in the file; those cuts are not borders
-			ctx.beginPath();
-			for (const [start, length] of arcs) {
-				let pen = false;
-				for (let k = 0; k < length; k++) {
-					const n = start + k;
-					const shows = turned[n * 3 + 2] > 0;
-					if (shows && pen && !(seam[n] && seam[n - 1])) ctx.lineTo(turned[n * 3], turned[n * 3 + 1]);
-					else if (shows) ctx.moveTo(turned[n * 3], turned[n * 3 + 1]);
-					pen = shows;
-				}
-			}
+			borders();
 			ctx.strokeStyle = "#fff";
 			ctx.lineWidth = clamp(radius / 300, 0.8, 1.8);
+			ctx.stroke();
+		} else if (colour) {
+			// Medan and Satelit: the picture lies on a canvas underneath. Until it has come, and where it cannot be drawn,
+			// sea and land stand in for it in two flat tones.
+			if (!s.photo) {
+				const [sea, land] = reliefTones[s.style];
+				ctx.fillStyle = sea;
+				ctx.fill();
+				inks.forEach((rings, ink) => {
+					ctx.beginPath();
+					for (const ring of rings) ringPath(ctx, ring, cx, cy, radius);
+					ctx.fillStyle = ink === mapInks.length - 1 ? mapInks[ink] : land;
+					ctx.fill("evenodd");
+				});
+			}
+			borders();
+			ctx.strokeStyle = "rgb(255 255 255 / 0.5)";
+			ctx.lineWidth = clamp(radius / 420, 0.6, 1.3);
 			ctx.stroke();
 		} else {
 			ctx.globalAlpha = 0.1;
@@ -1615,11 +1658,11 @@ const themes = [
 			ctx.fill();
 			ctx.globalAlpha = 1;
 		}
-		const ink = s.colour ? "#111" : s.ink;
-		const paper = s.colour ? "#fff" : s.paper;
+		const ink = colour ? "#111" : s.ink;
+		const paper = colour ? "#fff" : s.paper;
 		const fromAt = s.flight && at(s.flight.from);
 		const toAt = s.flight && at(s.flight.to);
-		if (s.colour && s.names) {
+		if (s.style === "warna" && s.names) {
 			const size = clamp(radius / 52, 10, 15);
 			ctx.font = `800 ${size.toFixed(1)}px ${s.font}`;
 			ctx.textAlign = "center";
@@ -1638,7 +1681,7 @@ const themes = [
 			}
 			ctx.letterSpacing = "0px";
 		}
-		if (s.colour) {
+		if (colour) {
 			disc();
 			const shade = ctx.createRadialGradient(cx, cy, 0.72 * radius, cx, cy, radius);
 			shade.addColorStop(0, "rgb(17 17 17 / 0)");
@@ -1831,6 +1874,167 @@ const themes = [
 		tag.style.transform = `translate(${(at[0] + (right ? 20 : -20)).toFixed(1)}px, ${at[1].toFixed(1)}px) translate(${right ? "0" : "-100%"}, -50%)`;
 	};
 
+	// Medan and Satelit: a picture of the Earth (Natural Earth's shaded relief, NASA's Blue Marble) wrapped round the
+	// globe by WebGL, on a canvas of its own under the drawn one. One canvas serves every flight screen, since a page
+	// is allowed only a few WebGL contexts. The second pair of tones is the sea and the land that stand in for it.
+	const reliefTones: Record<string, [string, string]> = { medan: ["#a8cfea", "#c9d6a6"], satelit: ["#0c2a57", "#4b7340"] };
+	type Relief = { canvas: HTMLCanvasElement; gl: WebGLRenderingContext; lost: boolean; turn: WebGLUniformLocation | null; frame: WebGLUniformLocation | null; count: number; maps: Map<string, WebGLTexture> };
+	let relief: Relief | null | undefined;
+	const pictures = new Map<string, HTMLImageElement>();
+	const pictureOf = (style: string) => {
+		let picture = pictures.get(style);
+		if (!picture) {
+			picture = new Image();
+			picture.addEventListener("load", () => {
+				if (fly) fly.dirty = true;
+			});
+			picture.src = `/peta/${style}.webp`;
+			pictures.set(style, picture);
+		}
+		return picture.complete && picture.naturalWidth ? picture : undefined;
+	};
+	// the sphere is a net of points by longitude and latitude, turned and laid flat the way paintGlobe does it
+	const reliefSetup = (gl: WebGLRenderingContext) => {
+		const shader = (type: number, source: string) => {
+			const made = gl.createShader(type) as WebGLShader;
+			gl.shaderSource(made, source);
+			gl.compileShader(made);
+			return made;
+		};
+		const program = gl.createProgram() as WebGLProgram;
+		gl.attachShader(
+			program,
+			shader(
+				gl.VERTEX_SHADER,
+				`attribute vec2 spot;
+				uniform vec4 turn;
+				uniform vec4 frame;
+				varying vec2 at;
+				varying float depth;
+				void main() {
+					vec3 p = vec3(cos(spot.y) * cos(spot.x), cos(spot.y) * sin(spot.x), sin(spot.y));
+					float away = turn.w * p.x + turn.z * p.y;
+					depth = turn.x * p.z + turn.y * away;
+					at = vec2(spot.x / 6.2831853 + 0.5, 0.5 - spot.y / 3.1415927);
+					gl_Position = vec4(frame.x + frame.z * (turn.w * p.y - turn.z * p.x), frame.y + frame.w * (turn.y * p.z - turn.x * away), 0.0, 1.0);
+				}`,
+			),
+		);
+		gl.attachShader(
+			program,
+			shader(
+				gl.FRAGMENT_SHADER,
+				`#ifdef GL_FRAGMENT_PRECISION_HIGH
+				precision highp float;
+				#else
+				precision mediump float;
+				#endif
+				uniform sampler2D map;
+				varying vec2 at;
+				varying float depth;
+				void main() {
+					if (depth < 0.0) discard;
+					gl_FragColor = vec4(texture2D(map, at).rgb, 1.0);
+				}`,
+			),
+		);
+		gl.linkProgram(program);
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
+		gl.useProgram(program);
+		const across = 96;
+		const down = 48;
+		const spots = new Float32Array((across + 1) * (down + 1) * 2);
+		const corners = new Uint16Array(across * down * 6);
+		for (let j = 0, n = 0; j <= down; j++)
+			for (let i = 0; i <= across; i++) {
+				spots[n++] = (i / across - 0.5) * 2 * Math.PI;
+				spots[n++] = (0.5 - j / down) * Math.PI;
+			}
+		for (let j = 0, n = 0; j < down; j++)
+			for (let i = 0; i < across; i++, n += 6) {
+				const a = j * (across + 1) + i;
+				corners.set([a, a + 1, a + across + 1, a + 1, a + across + 2, a + across + 1], n);
+			}
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ARRAY_BUFFER, spots, gl.STATIC_DRAW);
+		const spot = gl.getAttribLocation(program, "spot");
+		gl.enableVertexAttribArray(spot);
+		gl.vertexAttribPointer(spot, 2, gl.FLOAT, false, 0, 0);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+		gl.clearColor(0, 0, 0, 0);
+		return { turn: gl.getUniformLocation(program, "turn"), frame: gl.getUniformLocation(program, "frame"), count: corners.length };
+	};
+	const reliefMake = (): Relief | null => {
+		const canvas = h("canvas", { class: "rnd-fly-relief", "aria-hidden": "true" });
+		const gl = canvas.getContext("webgl", { antialias: true });
+		const made = gl && reliefSetup(gl);
+		if (!gl || !made) return null;
+		const r: Relief = { canvas, gl, lost: false, maps: new Map(), ...made };
+		// a phone may take the context away while the page is out of sight, and hand a bare one back
+		canvas.addEventListener("webglcontextlost", (event) => {
+			event.preventDefault();
+			r.lost = true;
+			if (fly) fly.dirty = true;
+		});
+		canvas.addEventListener("webglcontextrestored", () => {
+			const again = reliefSetup(gl);
+			if (!again) return;
+			r.maps.clear();
+			Object.assign(r, again, { lost: false });
+			if (fly) fly.dirty = true;
+		});
+		return r;
+	};
+	const reliefMap = (r: Relief, style: string, picture: HTMLImageElement) => {
+		const known = r.maps.get(style);
+		if (known) return known;
+		const { gl } = r;
+		const map = gl.createTexture() as WebGLTexture;
+		gl.bindTexture(gl.TEXTURE_2D, map);
+		// a picture wider than the graphics card holds is drawn smaller, to sides that are still powers of two
+		const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+		let source: TexImageSource = picture;
+		if (picture.naturalWidth > most) {
+			const small = h("canvas", { width: String(most), height: String(most / 2) });
+			small.getContext("2d")?.drawImage(picture, 0, 0, most, most / 2);
+			source = small;
+		}
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+		if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+		r.maps.set(style, map);
+		return map;
+	};
+	// draws the picture for the flight's globe and says whether it did: not before the picture has come, nor in a
+	// browser with no WebGL to draw it with
+	const paintRelief = (f: Fly) => {
+		const picture = state.bola in reliefTones ? pictureOf(state.bola) : undefined;
+		if (picture && relief === undefined) relief = reliefMake();
+		const r = relief;
+		if (!r || !picture || r.lost) {
+			if (r?.canvas.parentElement === f.box) r.canvas.hidden = true;
+			return false;
+		}
+		if (r.canvas.parentElement !== f.box) f.canvas.before(r.canvas);
+		r.canvas.hidden = false;
+		if (r.canvas.width !== f.canvas.width || r.canvas.height !== f.canvas.height) {
+			r.canvas.width = f.canvas.width;
+			r.canvas.height = f.canvas.height;
+		}
+		const { gl } = r;
+		gl.viewport(0, 0, r.canvas.width, r.canvas.height);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.bindTexture(gl.TEXTURE_2D, reliefMap(r, state.bola, picture));
+		gl.uniform4f(r.turn, Math.sin(f.view.lat), Math.cos(f.view.lat), Math.sin(f.view.lon), Math.cos(f.view.lon));
+		gl.uniform4f(r.frame, 0, 1 - (2 * centreY(f)) / f.height, (2 * f.radius) / f.width, (2 * f.radius) / f.height);
+		gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_SHORT, 0);
+		return true;
+	};
+
 	// the sky the globe hangs in: a glow off its rim, and stars that twinkle and slide a little as the globe is turned
 	const skyStars = (() => {
 		let seed = 20261218;
@@ -1843,7 +2047,7 @@ const themes = [
 		const { width, height, radius } = f;
 		const cx = width / 2;
 		const cy = centreY(f);
-		const colour = state.bola === "warna";
+		const colour = state.bola !== "polos";
 		ctx.clearRect(0, 0, width, height);
 		// the glow is as wide as the box leaves room for above the globe, so the box's edge never cuts it
 		const rim = radius + Math.min(radius * 0.15, cy - radius);
@@ -1865,7 +2069,7 @@ const themes = [
 		const gold = f.night ? f.ink : f.tinted ? "#fff" : "#ffd23f";
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
-		const count = clamp(Math.round((width * height) / 7500), 40, skyStars.length);
+		const count = state.bintang ? clamp(Math.round((width * height) / 7500), 40, skyStars.length) : 0;
 		for (let i = 0; i < count; i++) {
 			const star = skyStars[i];
 			const reach = star.depth * f.base;
@@ -1919,6 +2123,8 @@ const themes = [
 
 	const drawFly = (f: Fly) => {
 		const cy = centreY(f);
+		const photo = paintRelief(f);
+		f.el.dataset.gambar = photo ? state.bola : "";
 		const ends = paintGlobe(f.ctx, {
 			width: f.width,
 			height: f.height,
@@ -1926,11 +2132,12 @@ const themes = [
 			cy,
 			radius: f.radius,
 			view: f.view,
-			colour: state.bola === "warna",
+			style: state.bola,
+			photo,
 			ink: f.ink,
 			paper: f.paper,
 			font: f.font,
-			pins: f.pins,
+			pins: state.pin ? f.pins : [],
 			flight: f.flight,
 			drawn: f.drawn,
 			plane: f.plane,
@@ -2003,7 +2210,7 @@ const themes = [
 			drawFly(f);
 		}
 		// the stars twinkle whether or not the globe moves; with motion reduced they are drawn only when it does
-		if (f.width && (drawn || !reducedMotion.matches)) paintSky(f, now);
+		if (f.width && (drawn || (state.bintang && !reducedMotion.matches))) paintSky(f, now);
 		flyFrame = requestAnimationFrame(loopFly);
 	};
 	const runFly = () => {
@@ -2217,7 +2424,7 @@ const themes = [
 			push: [0, 0],
 			study: 0,
 		};
-		el.dataset.pins = String(f.pins.length);
+		el.dataset.pins = String(state.pin ? f.pins.length : 0);
 		fly = f;
 		restFly(f);
 		new ResizeObserver(() => sizeFly(f)).observe(box);
@@ -2416,11 +2623,12 @@ const themes = [
 				cy: 90,
 				radius: 86 * (from && to ? clamp(0.42 / Math.max(Math.sin(angleOf(from, to) / 2), 1e-3), 1, 2.5) : 1),
 				view: to ? (from ? centreOf([from, to]) : to) : { lat: 10 * radians, lon: 112 * radians },
-				colour: state.bola === "warna",
+				style: state.bola,
+				photo: false,
 				ink: style.color,
 				paper: style.backgroundColor,
 				font: style.fontFamily,
-				pins: pinsOf(wheelSlices(rows[0]).map((j) => rows[0].list.items[j].text)),
+				pins: state.pin ? pinsOf(wheelSlices(rows[0]).map((j) => rows[0].list.items[j].text)) : [],
 				flight: from && to ? { from, to } : undefined,
 				drawn: 1,
 				plane: -1,
@@ -6540,6 +6748,7 @@ const themes = [
 	}
 
 	.rnd-rows :global(.rnd-fly-sky),
+	.rnd-rows :global(.rnd-fly-relief),
 	.rnd-rows :global(.rnd-fly-globe) {
 		position: absolute;
 		inset: 0;
