@@ -2905,9 +2905,38 @@ const themes = [
 		passEl.replaceChildren();
 	};
 
+	// the stub comes away along its perforation, hole by hole: it swings out from the line's far end, each hole that
+	// gives way clicks and sheds a scrap of paper. A phone held upright has the line across the ticket, not down it.
+	const upright = matchMedia("(orientation: portrait)");
+	const holes = 9;
+	let holesOpen = 0;
+	let stubPull: [number, number] = [0, 0];
+	const scrap = (stub: HTMLElement, share: number) => {
+		const bit = h("i", { class: "rnd-pass-scrap", "aria-hidden": "true" });
+		const across = upright.matches;
+		bit.style.left = `${(stub.offsetLeft + (across ? share * stub.offsetWidth : 0)).toFixed(1)}px`;
+		bit.style.top = `${(stub.offsetTop + (across ? 0 : share * stub.offsetHeight)).toFixed(1)}px`;
+		stub.after(bit);
+		const push = (Math.random() - 0.5) * 130;
+		const lift = 30 + Math.random() * 50;
+		const spin = (Math.random() - 0.5) * 500;
+		frames(480, (t) => {
+			bit.style.transform = `translate(${(push * t).toFixed(1)}px, ${(-lift * t + 190 * t * t).toFixed(1)}px) rotate(${(spin * t).toFixed(0)}deg)`;
+			bit.style.opacity = (1 - t * t).toFixed(2);
+		}).then(() => bit.remove());
+	};
+	const openStub = (stub: HTMLElement, share: number) => {
+		stub.style.transform = `translate(${stubPull[0].toFixed(1)}px, ${stubPull[1].toFixed(1)}px) rotate(${((upright.matches ? -8 : 12) * share).toFixed(2)}deg)`;
+		for (const open = Math.floor(share * holes + 1e-6); holesOpen < open; holesOpen++) {
+			pop(holesOpen);
+			scrap(stub, (holesOpen + 0.5) / holes);
+		}
+	};
 	// the stub follows the finger that holds it, and comes off once pulled far enough or let go
 	const holdStub = (stub: HTMLElement) => {
 		let from: [number, number] | null = null;
+		holesOpen = 0;
+		stubPull = [0, 0];
 		stub.addEventListener("pointerdown", (event) => {
 			if (passTorn) return;
 			from = [event.clientX, event.clientY];
@@ -2918,34 +2947,50 @@ const themes = [
 			if (!from || passTorn) return;
 			const dx = event.clientX - from[0];
 			const dy = event.clientY - from[1];
-			stub.style.transform = `translate(${(dx * 0.35).toFixed(1)}px, ${(dy * 0.35).toFixed(1)}px) rotate(${(3 + clamp((dx + dy) / 12, -6, 16)).toFixed(1)}deg)`;
-			if (Math.hypot(dx, dy) > 90) tearPass();
+			const far = Math.hypot(dx, dy);
+			stubPull = [dx * 0.3, dy * 0.3];
+			openStub(stub, clamp(far / 110, 0, 1));
+			if (far >= 110) tearPass();
 		});
-		const drop = () => {
+		// let go, the tear goes on from where the pull left it; a pull the browser took away closes again
+		stub.addEventListener("pointerup", () => {
+			if (from && (holesOpen || stubPull[0] || stubPull[1])) tearPass();
+			from = null;
+		});
+		stub.addEventListener("pointercancel", () => {
 			from = null;
 			if (passTorn) return;
 			stub.classList.remove("rnd-pass-held");
 			stub.style.transform = "";
-		};
-		stub.addEventListener("pointerup", drop);
-		stub.addEventListener("pointercancel", drop);
+			holesOpen = 0;
+			stubPull = [0, 0];
+		});
 	};
 
-	const rip = () => {
+	const noise = (seconds: number, shape: (t: number, i: number) => number, volume: number, pitch = 0) => {
 		if (!state.suara) return;
 		audio ??= new AudioContext();
 		if (audio.state === "suspended") audio.resume().catch(() => undefined);
-		const length = Math.floor(audio.sampleRate * 0.22);
+		const length = Math.floor(audio.sampleRate * seconds);
 		const buffer = audio.createBuffer(1, length, audio.sampleRate);
 		const data = buffer.getChannelData(0);
-		for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2 * (i % 90 < 45 ? 1 : 0.35);
+		for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * shape(i / length, i);
 		const source = audio.createBufferSource();
 		const gain = audio.createGain();
 		source.buffer = buffer;
-		gain.gain.value = 0.25;
-		source.connect(gain).connect(audio.destination);
+		gain.gain.value = volume;
+		if (pitch) {
+			const band = audio.createBiquadFilter();
+			band.type = "bandpass";
+			band.frequency.value = pitch;
+			band.Q.value = 1.4;
+			source.connect(band).connect(gain).connect(audio.destination);
+		} else source.connect(gain).connect(audio.destination);
 		source.start();
 	};
+	// one hole of the perforation giving way: a short dry click, a little higher than the one before
+	const pop = (hole: number) => noise(0.035, (t) => (1 - t) ** 3, 0.5, 1500 + 280 * hole);
+	const rip = () => noise(0.22, (t, i) => (1 - t) ** 2 * (i % 90 < 45 ? 1 : 0.35), 0.25);
 
 	// clouds rush across the whole screen, right to left, as the ground falls away at take-off
 	const clouds = () => {
@@ -2977,21 +3022,34 @@ const themes = [
 	// tearing the stub off is the lock-in: it drops away, clouds cross the screen, the pass leaves and the flight starts
 	const tearPass = async () => {
 		const stub = passEl.querySelector<HTMLElement>(".rnd-pass-stub");
-		if (passTorn || passEl.hidden || !stub) return;
+		// the ticket is held from here on: a pass closed mid-tear empties itself before the tear is done
+		const main = passEl.querySelector<HTMLElement>(".rnd-pass-main");
+		if (passTorn || passEl.hidden || !stub || !main) return;
 		passTorn = true;
 		const id = shuffleId;
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
 		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
 		passEl.querySelector(".rnd-pass-hint")?.remove();
 		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
+		if (!reducedMotion.matches) {
+			// what a pull left shut opens first, faster as it goes
+			const open = holesOpen / holes;
+			if (open < 1) await frames(360 * (1 - open), (t) => openStub(stub, open + (1 - open) * t * t));
+		}
 		rip();
 		if (!reducedMotion.matches) {
 			clouds();
-			await frames(520, (t) => {
-				stub.style.transform = `translate(${(70 * t).toFixed(1)}px, ${(280 * t * t).toFixed(1)}px) rotate(${(3 + 26 * t).toFixed(1)}deg)`;
-				stub.style.opacity = (1 - clamp((t - 0.6) / 0.4, 0, 1)).toFixed(2);
+			navigator.vibrate?.(25);
+			// then it snaps off and tumbles away, and the ticket it leaves springs back from the pull
+			const [pullX, pullY] = stubPull;
+			const [x, up, turn, more] = upright.matches ? [40, 0, -8, -26] : [170, 70, 12, 46];
+			await frames(600, (t) => {
+				stub.style.transform = `translate(${(pullX + x * t).toFixed(1)}px, ${(pullY - up * t + 430 * t * t).toFixed(1)}px) rotate(${(turn + more * t).toFixed(1)}deg)`;
+				stub.style.opacity = (1 - clamp((t - 0.55) / 0.45, 0, 1)).toFixed(2);
+				const kick = t < 1 ? Math.exp(-5 * t) * Math.cos(15 * t) : 0;
+				main.style.transform = kick ? (upright.matches ? `translateY(${(-7 * kick).toFixed(2)}px)` : `translateX(${(-9 * kick).toFixed(2)}px) rotate(${(-0.45 * kick).toFixed(3)}deg)`) : "";
 			});
-			await sleep(240);
+			await sleep(200);
 		}
 		stub.remove();
 		if (id !== shuffleId) return;
@@ -6119,8 +6177,7 @@ const themes = [
 		margin-left: -3px;
 		padding: 1.6rem 0 1.2rem;
 		border-left-style: dashed;
-		transform: rotate(3deg);
-		transform-origin: 0 0;
+		transform-origin: 0 100%;
 		transition: transform 0.25s;
 		cursor: grab;
 		touch-action: none;
@@ -6160,7 +6217,23 @@ const themes = [
 		font-weight: 700;
 		line-height: 1.1;
 		white-space: nowrap;
-		transform: rotate(-4deg);
+		pointer-events: none;
+	}
+
+	/* the tag has said its piece once the stub is in hand, and would lie over a stub that swings down */
+	.rnd-pass :global(.rnd-pass-held ~ .rnd-pass-hint) {
+		visibility: hidden;
+	}
+
+	.rnd-pass :global(.rnd-pass-scrap) {
+		position: absolute;
+		z-index: 1;
+		width: 0.6rem;
+		height: 0.4rem;
+		margin: -0.2rem 0 0 -0.3rem;
+		border: 2px solid #111;
+		border-radius: 1px;
+		background: #fff;
 		pointer-events: none;
 	}
 
@@ -6233,7 +6306,7 @@ const themes = [
 			padding: 1rem 0;
 			border-left-style: solid;
 			border-top-style: dashed;
-			transform: rotate(-1.5deg);
+			transform-origin: 100% 0;
 		}
 
 		.rnd-pass :global(.rnd-pass-tear) {
