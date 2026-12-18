@@ -1522,11 +1522,63 @@ const themes = [
 		drawn: number;
 		plane: number;
 		burst: number;
-		lines: number;
 		landed: boolean;
 		names: boolean;
 	};
-	const planeShape = new Path2D("M0-13c1.6 0 2.6 1.6 2.6 4v5.2l10 6v2.8l-10-3v5.4l3 2.3v2.1L0 10.6l-5.6 1.2v-2.1l3-2.3V2l-10 3V2.2l10-6V-9c0-2.4 1-4 2.6-4z");
+	// the plane, nose up and 60 long: an airliner seen from above, shaded as a round body with swept wings, so it reads
+	// as a thing above the globe and not a mark on it
+	const planeParts = {
+		hull: new Path2D("M0-30C2.4-29 3.6-25.5 3.6-21V15C3.6 21 1.6 26.5.7 30H-.7C-1.6 26.5-3.6 21-3.6 15V-21C-3.6-25.5-2.4-29 0-30Z"),
+		wings: new Path2D("M3.2-8.5L27.6 5.6C28.7 6.3 29 7.6 28.6 9.4L3.2 5.2ZM-3.2-8.5L-27.6 5.6C-28.7 6.3-29 7.6-28.6 9.4L-3.2 5.2Z"),
+		tail: new Path2D("M1.6 19.5L10.6 25.6C11.3 26.2 11.4 27.2 11.1 28.4L1.2 26.2ZM-1.6 19.5L-10.6 25.6C-11.3 26.2-11.4 27.2-11.1 28.4L-1.2 26.2Z"),
+		engines: new Path2D("M9.6-7.6h3.2a.9.9 0 0 1 .9.9v6.4h-5v-6.4a.9.9 0 0 1 .9-.9zM-12.8-7.6h3.2a.9.9 0 0 1 .9.9v6.4h-5v-6.4a.9.9 0 0 1 .9-.9z"),
+		fin: new Path2D("M-.6 17H.6L1.1 29.4H-1.1Z"),
+		glass: new Path2D("M-2.3-24.6C-1.4-26.4 1.4-26.4 2.3-24.6L1.7-23.6C1-24.9-1-24.9-1.7-23.6Z"),
+	};
+	const planeShadow = new Path2D();
+	for (const part of [planeParts.hull, planeParts.wings, planeParts.tail]) planeShadow.addPath(part);
+	const paintPlane = (ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, long: number) => {
+		const scale = long / 60;
+		const place = (dx: number, dy: number) => {
+			ctx.translate(x + dx, y + dy);
+			ctx.rotate(heading + Math.PI / 2);
+			ctx.scale(scale, scale);
+		};
+		// its shadow falls a little way off, down and to the right: that gap is its height above the ground
+		ctx.save();
+		place(long * 0.15, long * 0.2);
+		ctx.fillStyle = "rgb(0 0 0 / 0.24)";
+		ctx.fill(planeShadow);
+		ctx.restore();
+		ctx.save();
+		place(0, 0);
+		const edge = () => {
+			ctx.strokeStyle = "rgb(17 17 17 / 0.75)";
+			ctx.lineWidth = 1.1 / scale;
+		};
+		const shade = (from: number[], to: number[], ...stops: [number, string][]) => {
+			const blend = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
+			for (const [at, colour] of stops) blend.addColorStop(at, colour);
+			return blend;
+		};
+		ctx.fillStyle = shade([0, -7.6], [0, -0.3], [0, "#8b97a4"], [1, "#55606e"]);
+		ctx.fill(planeParts.engines);
+		edge();
+		ctx.stroke(planeParts.engines);
+		for (const part of [planeParts.wings, planeParts.tail]) {
+			ctx.fillStyle = shade([0, -8.5], [0, 28.4], [0, "#fbfcfd"], [0.5, "#c3ccd6"], [0.72, "#f1f4f7"], [1, "#b3bdc8"]);
+			ctx.fill(part);
+			ctx.stroke(part);
+		}
+		ctx.fillStyle = shade([-3.6, 0], [3.6, 0], [0, "#c9d2db"], [0.3, "#ffffff"], [0.62, "#edf1f5"], [1, "#8997a6"]);
+		ctx.fill(planeParts.hull);
+		ctx.stroke(planeParts.hull);
+		ctx.fillStyle = "#e0242f";
+		ctx.fill(planeParts.fin);
+		ctx.fillStyle = "#1c2733";
+		ctx.fill(planeParts.glass);
+		ctx.restore();
+	};
 	const sameSpot = (a?: Spot, b?: Spot) => !!a && !!b && a.lat === b.lat && a.lon === b.lon;
 
 	// the globe at any size and turn; a globe wider than its canvas is cut by it. Returns where the flight's ends fell.
@@ -1740,17 +1792,7 @@ const themes = [
 			const p = along(s.plane);
 			const q = s.plane < 0.99 ? along(s.plane + 0.01) : along(s.plane - 0.01);
 			const heading = Math.atan2(q[1] - p[1], q[0] - p[0]) + (s.plane < 0.99 ? 0 : Math.PI);
-			const scale = clamp(radius * 0.045, 22, 38) / 26;
-			ctx.save();
-			ctx.translate(p[0], p[1]);
-			ctx.rotate(heading + Math.PI / 2);
-			ctx.scale(scale, scale);
-			ctx.strokeStyle = paper;
-			ctx.lineWidth = 3.2 / scale;
-			ctx.stroke(planeShape);
-			ctx.fillStyle = ink;
-			ctx.fill(planeShape);
-			ctx.restore();
+			paintPlane(ctx, p[0], p[1], heading, clamp(radius * 0.17, 68, 128));
 		}
 		return { from: fromAt, to: toAt };
 	};
