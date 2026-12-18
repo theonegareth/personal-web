@@ -166,6 +166,13 @@ const themes = [
 								<label><input type="radio" name="bola" value="satelit" /><span>Satelit</span></label>
 							</div>
 						</fieldset>
+						<fieldset class="rnd-seg-field" id="rnd-latar-field" hidden>
+							<legend class="rnd-caps">Latar</legend>
+							<div class="rnd-seg">
+								<label><input type="radio" name="latar" value="gelap" checked /><span>Gelap</span></label>
+								<label><input type="radio" name="latar" value="terang" /><span>Terang</span></label>
+							</div>
+						</fieldset>
 						<label class="rnd-toggle-row" id="rnd-bintang-row" hidden>
 							<span>Bintang di sekitar bola dunia</span>
 							<input type="checkbox" name="bintang" value="1" class="rnd-switch" checked />
@@ -297,7 +304,7 @@ const themes = [
 	type Item = { text: string; on: boolean };
 	type Pos = { x: number; y: number };
 	type List = { items: Item[]; label: string; size: string; colour: string; speed: string; on: boolean; fixed: number; pos: Pos | null };
-	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; bintang: boolean; pin: boolean; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; timer: number; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
+	type State = { judul: string; kode: string; tema: string; bentuk: string; bola: string; bintang: boolean; pin: boolean; latar: string; tata: string; garis: boolean; tunggu: string; warna: string; gaya: string; suara: boolean; hitung: boolean; timer: number; mode: string; laju: string; titlePos: Pos | null; lists: List[] };
 	type Shown = { list: List; pool: number[] };
 
 	const maxLists = 6;
@@ -329,7 +336,7 @@ const themes = [
 	const marks: Record<string, string> = { tanya: "?", titik: "…", kosong: "\u00a0" };
 	const rangePattern = /\{(\d{1,7})\s*-\s*(\d{1,7})\}/g;
 	const listParam = /^(g|l|u|p|x|c|k|o|xy)([1-6])$/;
-	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "bintang", "pin", "tata", "garis", "tunggu", "warna", "gaya", "suara", "hitung", "mode", "laju", "tj"];
+	const topParams = ["judul", "kode", "tema", "bentuk", "bola", "bintang", "pin", "latar", "tata", "garis", "tunggu", "warna", "gaya", "suara", "hitung", "mode", "laju", "tj"];
 
 	const newList = (lines: string[] = [], extra: Partial<List> = {}): List => ({
 		items: lines.map((text) => ({ text, on: true })),
@@ -454,7 +461,7 @@ const themes = [
 	});
 	addEventListener("resize", growTitle);
 
-	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", bintang: true, pin: false, tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, timer: 0, mode: "urut", laju: "normal", titlePos: null, lists: [] };
+	let state: State = { judul: "", kode: "", tema: "catatan", bentuk: "baris", bola: "warna", bintang: true, pin: false, latar: "gelap", tata: "tengah", garis: false, tunggu: "kosong", warna: "kuning", gaya: "gulir", suara: true, hitung: true, timer: 0, mode: "urut", laju: "normal", titlePos: null, lists: [] };
 	let shown: Shown[] = [];
 	let shuffleId = 0;
 	let audio: AudioContext | null = null;
@@ -513,6 +520,7 @@ const themes = [
 		state.bola = String(data.get("bola") ?? "warna");
 		state.bintang = data.get("bintang") === "1";
 		state.pin = data.get("pin") === "1";
+		state.latar = String(data.get("latar") ?? "gelap");
 		state.tata = String(data.get("tata") ?? "tengah");
 		state.warna = String(data.get("warna") ?? "kuning");
 		state.suara = data.get("suara") === "1";
@@ -549,6 +557,7 @@ const themes = [
 		control("bola").value = state.bola;
 		(control("bintang") as HTMLInputElement).checked = state.bintang;
 		(control("pin") as HTMLInputElement).checked = state.pin;
+		control("latar").value = state.latar;
 		control("jenis").value = state.bentuk === "bumi" ? "terbang" : "acak";
 		control("tata").value = state.tata;
 		const style = form.querySelector<HTMLInputElement>(`input[name="gaya"][value="${state.gaya}"]`);
@@ -1007,6 +1016,8 @@ const themes = [
 	// link ↔ state
 
 	// the swatch belongs to the Kuning look: written under another theme, a link would reopen as Kuning
+	// the flight screen's Catatan look is the night sky by default: black paper, white ink
+	const dark = () => state.bentuk === "bumi" && state.tema === "catatan" && state.latar === "gelap";
 	const linkWarna = () => (state.tema === "kuning" && state.warna !== "kuning" ? state.warna : "");
 
 	const linkFor = (open = false, withFixed = true) => {
@@ -1019,6 +1030,8 @@ const themes = [
 		// the stars are there and the city pins are not, unless a link says otherwise
 		if (state.bentuk === "bumi" && !state.bintang) params.set("bintang", "0");
 		if (state.bentuk === "bumi" && state.pin) params.set("pin", "1");
+		// a flight in the Catatan look is on black paper unless a link says latar=terang
+		if (dark() !== (state.bentuk === "bumi" && state.tema === "catatan")) params.set("latar", state.latar);
 		// the countdown is on for the flight's time unless a link says otherwise, so links made before it existed get it:
 		// hitung=0 is off, hitung=25 is 25 minutes
 		if (state.bentuk === "bumi" && (!state.hitung || state.timer)) params.set("hitung", state.hitung ? String(state.timer) : "0");
@@ -1061,6 +1074,7 @@ const themes = [
 		state.bola = pick(params.get("bola"), bolas, "warna");
 		state.bintang = params.get("bintang") !== "0";
 		state.pin = params.get("pin") === "1";
+		state.latar = pick(params.get("latar"), ["gelap", "terang"], "gelap");
 		state.tata = pick(params.get("tata"), tatas, tataDefault(state.tema));
 		state.garis = params.has("garis") ? params.get("garis") !== "0" : garisDefault(state.tata, state.bentuk);
 		state.tunggu = pick(params.get("tunggu"), Object.keys(marks), "tanya");
@@ -1106,7 +1120,7 @@ const themes = [
 		// Penerbangan is the globe: its screen has no rows, and its own colour choice stands in for the first list's shape
 		const flying = state.bentuk === "bumi";
 		const flight = flying && rows.length ? previewFly(rows) : undefined;
-		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${flying ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}`;
+		previewEl.className = `rnd-preview rnd-tema-${state.tema} rnd-tata-${flying ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""}${state.tema === "kuning" ? ` rnd-bg-${state.warna}` : ""}${dark() ? " rnd-gelap" : ""}`;
 		previewEl.replaceChildren(
 			state.tema === "pelajarin" ? h("img", { class: "rnd-p-brand", src: brandSrc, alt: "" }) : "",
 			headless() ? "" : h("div", { class: "rnd-p-head" }, h("span", { class: "rnd-p-title" }, state.judul), h("span", { class: "rnd-p-count" }, flight ? "1 dari 1" : `${rows.length} dari ${rows.length}`)),
@@ -1155,6 +1169,7 @@ const themes = [
 		(document.getElementById("rnd-terbang-hint") as HTMLElement).hidden = !flying;
 		(document.getElementById("rnd-bentuk-field") as HTMLFieldSetElement).hidden = flying;
 		for (const id of ["rnd-bola-field", "rnd-bintang-row", "rnd-pin-row"]) (document.getElementById(id) as HTMLElement).hidden = !flying;
+		(document.getElementById("rnd-latar-field") as HTMLFieldSetElement).hidden = !flying || state.tema !== "catatan";
 		(document.getElementById("rnd-tampilan-sub") as HTMLSpanElement).textContent = (flying ? [labelOf("tema"), `Bola dunia ${labelOf("bola").toLowerCase()}`] : [labelOf("tema"), state.bentuk !== "baris" ? labelOf("bentuk") : "", labelOf("tata"), labelOf("gaya")])
 			.filter(Boolean)
 			.join(" · ");
@@ -2690,7 +2705,7 @@ const themes = [
 		place(titleEl, state.titlePos);
 		// the flight screen has no rows to place: its head and foot sit as the theme's own placement has them
 		const flight = state.bentuk === "bumi";
-		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${flight ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}${flight ? " rnd-fly-stage" : ""}`;
+		stage.className = `rnd-stage rnd-tema-${state.tema} rnd-tata-${flight ? tataDefault(state.tema) : state.tata}${state.garis ? " rnd-garis" : ""} rnd-bg-${state.warna} rnd-style-${state.gaya}${flight ? " rnd-fly-stage" : ""}${dark() ? " rnd-gelap" : ""}`;
 		cue.textContent = "Ketuk atau tekan spasi untuk mengacak";
 		(document.getElementById("rnd-layout-note") as HTMLSpanElement).textContent = flight ? "Geser judul ke mana saja" : "Geser judul dan tiap baris ke mana saja";
 		stopClock();
@@ -5055,6 +5070,11 @@ const themes = [
 		--rnd-fg: #fff;
 	}
 
+	.rnd-preview.rnd-gelap {
+		--rnd-bg: #0b0b0b;
+		--rnd-fg: #fff;
+	}
+
 	.rnd-preview.rnd-tema-pelajarin {
 		--rnd-fg: #1a1a2e;
 		background: linear-gradient(180deg, #fff 55%, #fff3eb 100%);
@@ -5797,6 +5817,15 @@ const themes = [
 		background: radial-gradient(120% 90% at 50% 35%, #26217a 0%, #17143f 60%, #0e0c2a 100%);
 	}
 
+	/* a flight in the Catatan look: the same type on the night sky */
+	.rnd-stage.rnd-tema-catatan.rnd-gelap {
+		--rnd-bg: #0b0b0b;
+		--rnd-fg: #fff;
+		--rnd-rule: rgb(255 255 255 / 0.14);
+		--rnd-soft: #c8c8c8;
+		--rnd-wait: rgb(255 255 255 / 0.18);
+	}
+
 	.rnd-stage:is(.rnd-tema-catatan, .rnd-tema-kuis, .rnd-tema-pelajarin) .rnd-head {
 		align-items: baseline;
 		justify-content: space-between;
@@ -6263,6 +6292,12 @@ const themes = [
 
 	.rnd-stage.rnd-tema-kuning .rnd-pass {
 		--rnd-pass-band-ink: #ffc21a;
+	}
+
+	/* on the night sky a black band would be lost: the ticket's band is the yellow of its study line */
+	.rnd-stage.rnd-gelap .rnd-pass {
+		--rnd-pass-band: #ffd23f;
+		--rnd-pass-band-ink: #111;
 	}
 
 	.rnd-stage.rnd-tema-kuis .rnd-pass {
