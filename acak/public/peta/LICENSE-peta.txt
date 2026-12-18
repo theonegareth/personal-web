@@ -1,0 +1,13 @@
+The two pictures of the Earth in this folder are in the public domain.
+
+medan.webp
+  Natural Earth, "Cross Blended Hypso with Shaded Relief and Water", 1:50 million (HYP_50M_SR_W).
+  Taken from https://naciscdn.org/naturalearth/50m/raster/HYP_50M_SR_W.zip
+  Made with Natural Earth, free vector and raster map data at naturalearthdata.com. Public domain.
+
+satelit.webp
+  NASA Earth Observatory, Blue Marble Next Generation with topography and bathymetry, July 2004.
+  Taken from https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg
+  NASA imagery is not copyrighted.
+
+Both were scaled to 4096 x 2048 and saved as WebP (quality 70) for this page.
