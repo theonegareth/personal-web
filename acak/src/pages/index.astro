@@ -3091,6 +3091,8 @@ const themes = [
 		passShownFor = shuffleId;
 		buildPass();
 		passEl.hidden = false;
+		toothPass();
+		loadRip();
 		const card = passEl.querySelector(".rnd-pass-card") as HTMLElement;
 		passScale = Math.min(1, (passEl.clientHeight * 0.84) / card.offsetHeight, (passEl.clientWidth * 0.94) / card.offsetWidth);
 		const id = ++passAnimation;
@@ -3113,12 +3115,16 @@ const themes = [
 		passEl.replaceChildren();
 	};
 
-	// the stub comes away along its perforation, hole by hole: it swings out from the line's far end, each hole that
-	// gives way clicks and sheds a scrap of paper. A phone held upright has the line across the ticket, not down it.
+	// the stub is torn off along its perforation the way paper is: the line opens as a wedge from its near end, in
+	// nicks that each rip a little, every fourth one shedding a scrap, and what is torn stays torn and shows its teeth.
+	// A phone held upright has the line across the ticket, not down it.
 	const upright = matchMedia("(orientation: portrait)");
-	const holes = 9;
-	let holesOpen = 0;
+	const nicks = 36;
+	let nicksOpen = 0;
+	let torn = 0;
 	let stubPull: [number, number] = [0, 0];
+	// when a pull was last let go: the click that follows it is not a tap
+	let stubLet = -1e4;
 	const scrap = (stub: HTMLElement, share: number) => {
 		const bit = h("i", { class: "rnd-pass-scrap", "aria-hidden": "true" });
 		const across = upright.matches;
@@ -3133,21 +3139,59 @@ const themes = [
 			bit.style.opacity = (1 - t * t).toFixed(2);
 		}).then(() => bit.remove());
 	};
+	// a torn edge: what is left of the perforation's bridges, as a row of teeth along the edge, pointing out of the paper
+	const teeth = (length: number, across: boolean, out: number) => {
+		const [base, peak, paper] = out > 0 ? [4, 8, 0] : [8, 4, 12];
+		const count = Math.max(2, Math.round(length / 4.5));
+		const at = (off: number, along: number) => (across ? `${along.toFixed(1)} ${off}` : `${off} ${along.toFixed(1)}`);
+		const line = Array.from({ length: count + 1 }, (_, k) => at(k % 2 ? peak : base, (k / count) * length)).join("L");
+		const el = svg("svg", { class: "rnd-pass-teeth", viewBox: across ? `0 0 ${length} 12` : `0 0 12 ${length}`, "aria-hidden": "true" }, svg("path", { d: `M${at(paper, 0)}L${line}L${at(paper, length)}z` }), svg("path", { d: `M${line}` }));
+		el.style[across ? "width" : "height"] = `${length}px`;
+		el.style[across ? "height" : "width"] = "12px";
+		return el;
+	};
+	// both sides of the perforation get their teeth as the pass opens; the tear uncovers them as far as it has got
+	const toothPass = () => {
+		const main = passEl.querySelector<HTMLElement>(".rnd-pass-main");
+		const stub = passEl.querySelector<HTMLElement>(".rnd-pass-stub");
+		if (!main) return;
+		const across = upright.matches;
+		const round = parseFloat(getComputedStyle(main).borderTopRightRadius) || 0;
+		const length = (across ? main.offsetWidth : main.offsetHeight) - 2 * round;
+		const place = (el: SVGElement, along: number, off: number) => {
+			el.style[across ? "left" : "top"] = `${along.toFixed(1)}px`;
+			el.style[across ? "top" : "left"] = `${off.toFixed(1)}px`;
+			return el;
+		};
+		passEl.style.setProperty("--rnd-pass-torn", stub ? "0" : "1");
+		main.after(place(teeth(length, across, 1), (across ? main.offsetLeft : main.offsetTop) + round, (across ? main.offsetTop + main.offsetHeight : main.offsetLeft + main.offsetWidth) - 5.5));
+		stub?.append(place(teeth(length, across, -1), round - 3, -9.5));
+	};
 	const openStub = (stub: HTMLElement, share: number) => {
-		stub.style.transform = `translate(${stubPull[0].toFixed(1)}px, ${stubPull[1].toFixed(1)}px) rotate(${((upright.matches ? -8 : 12) * share).toFixed(2)}deg)`;
-		for (const open = Math.floor(share * holes + 1e-6); holesOpen < open; holesOpen++) {
-			pop(holesOpen);
-			scrap(stub, (holesOpen + 0.5) / holes);
+		torn = Math.max(torn, share);
+		stub.classList.toggle("rnd-pass-nicked", torn > 0);
+		// the wedge is narrow at first: the far end of the line holds until the tear has nearly reached it
+		stub.style.transform = `translate(${stubPull[0].toFixed(1)}px, ${stubPull[1].toFixed(1)}px) rotate(${((upright.matches ? -18 : 26) * torn ** 1.5).toFixed(2)}deg)`;
+		passEl.style.setProperty("--rnd-pass-torn", torn.toFixed(3));
+		for (const open = Math.floor(torn * nicks + 1e-6); nicksOpen < open; nicksOpen++) {
+			ripBit(nicksOpen);
+			if (nicksOpen % 4 !== 1) continue;
+			scrap(stub, (nicksOpen + 0.5) / nicks);
+			navigator.vibrate?.(8);
 		}
 	};
-	// the stub follows the finger that holds it, and comes off once pulled far enough or let go
+	// the stub tears as far as the finger pulls it, and stays there when let go: paper does not mend. Pulled all the
+	// way it comes off in the hand; let go past the middle of the line, the rest gives way by itself.
 	const holdStub = (stub: HTMLElement) => {
 		let from: [number, number] | null = null;
-		holesOpen = 0;
+		let had = 0;
+		nicksOpen = 0;
+		torn = 0;
 		stubPull = [0, 0];
 		stub.addEventListener("pointerdown", (event) => {
 			if (passTorn) return;
 			from = [event.clientX, event.clientY];
+			had = torn;
 			capture(stub, event.pointerId);
 			stub.classList.add("rnd-pass-held");
 		});
@@ -3155,24 +3199,25 @@ const themes = [
 			if (!from || passTorn) return;
 			const dx = event.clientX - from[0];
 			const dy = event.clientY - from[1];
-			const far = Math.hypot(dx, dy);
-			stubPull = [dx * 0.3, dy * 0.3];
-			openStub(stub, clamp(far / 110, 0, 1));
-			if (far >= 110) tearPass();
+			// the whole line takes a pull of two fifths of its length, whichever way the finger goes
+			const reach = clamp(0.4 * (upright.matches ? stub.offsetWidth : stub.offsetHeight) * passScale, 140, 260);
+			stubPull = [dx * 0.12, dy * 0.12];
+			openStub(stub, clamp(had + Math.hypot(dx, dy) / reach, 0, 1));
+			if (torn >= 1) tearPass();
 		});
-		// let go, the tear goes on from where the pull left it; a pull the browser took away closes again
-		stub.addEventListener("pointerup", () => {
-			if (from && (holesOpen || stubPull[0] || stubPull[1])) tearPass();
-			from = null;
-		});
-		stub.addEventListener("pointercancel", () => {
+		const drop = (event: PointerEvent) => {
+			if (!from) return;
 			from = null;
 			if (passTorn) return;
 			stub.classList.remove("rnd-pass-held");
-			stub.style.transform = "";
-			holesOpen = 0;
+			if (!torn) return;
+			stubLet = performance.now();
 			stubPull = [0, 0];
-		});
+			if (torn >= 0.6 && event.type === "pointerup") tearPass();
+			else openStub(stub, torn);
+		};
+		stub.addEventListener("pointerup", drop);
+		stub.addEventListener("pointercancel", drop);
 	};
 
 	const noise = (seconds: number, shape: (t: number, i: number) => number, volume: number, pitch = 0) => {
@@ -3196,10 +3241,45 @@ const themes = [
 		} else source.connect(gain).connect(audio.destination);
 		source.start();
 	};
-	// one hole of the perforation giving way: a short dry click, a little higher than the one before
-	const pop = (hole: number) => noise(0.035, (t) => (1 - t) ** 3, 0.5, 1500 + 280 * hole);
+	// the rip is a recording of paper being torn (public domain, see /suara). Its loud part lies from 0.3 s on: a nick
+	// plays a short grain of it, so a tear sounds as fast as it is pulled, and the stub coming off plays it whole.
+	// Until the recording has come, and if it never does, noise stands in.
+	let ripSound: AudioBuffer | null | undefined;
+	const loadRip = () => {
+		if (ripSound !== undefined || !state.suara) return;
+		ripSound = null;
+		audio ??= new AudioContext();
+		const context = audio;
+		fetch("/suara/sobek.mp3")
+			.then((response) => response.arrayBuffer())
+			.then((data) => context.decodeAudioData(data))
+			.then((buffer) => {
+				ripSound = buffer;
+			})
+			.catch(() => undefined);
+	};
+	// grains asked for in one go start a moment apart, so a fast pull is a dense rip and not one loud click
+	let ripNext = 0;
+	const ripPart = (from: number, seconds: number, volume: number, pace: number) => {
+		if (!state.suara || !audio || !ripSound) return false;
+		if (audio.state === "suspended") audio.resume().catch(() => undefined);
+		const source = audio.createBufferSource();
+		const gain = audio.createGain();
+		const now = Math.max(audio.currentTime, ripNext);
+		ripNext = now + 0.011;
+		source.buffer = ripSound;
+		source.playbackRate.value = pace;
+		gain.gain.setValueAtTime(0, now);
+		gain.gain.linearRampToValueAtTime(volume, now + 0.005);
+		gain.gain.setValueAtTime(volume, now + seconds * 0.6);
+		gain.gain.linearRampToValueAtTime(0, now + seconds);
+		source.connect(gain).connect(audio.destination);
+		source.start(now, from, seconds * pace + 0.02);
+		return true;
+	};
+	const ripBit = (nick: number) => ripPart(0.3 + Math.random() * 0.05, 0.05 + Math.random() * 0.03, 0.45 + Math.random() * 0.35, 0.85 + Math.random() * 0.45) || noise(0.035, (t) => (1 - t) ** 3, 0.4, 1800 + 90 * nick);
 	const crease = () => noise(0.16, (t) => Math.sin(Math.PI * t) ** 2, 0.16, 800);
-	const rip = () => noise(0.22, (t, i) => (1 - t) ** 2 * (i % 90 < 45 ? 1 : 0.35), 0.25);
+	const rip = () => ripPart(0.27, 0.22, 1, 1) || noise(0.22, (t, i) => (1 - t) ** 2 * (i % 90 < 45 ? 1 : 0.35), 0.25);
 
 	// clouds rush across the whole screen, right to left, as the ground falls away at take-off
 	const clouds = () => {
@@ -3239,7 +3319,7 @@ const themes = [
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
 		passEl.querySelector(".rnd-pass-hint")?.remove();
 		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
-		if (!reducedMotion.matches && !holesOpen) {
+		if (!reducedMotion.matches && !torn) {
 			// a ticket is creased before it is torn: the stub folds over along its perforation onto the ticket, swings
 			// back past flat and settles. A stub already pulled open is past that.
 			crease();
@@ -3253,9 +3333,13 @@ const themes = [
 			});
 		}
 		if (!reducedMotion.matches) {
-			// what a pull left shut opens first, faster as it goes
-			const open = holesOpen / holes;
-			if (open < 1) await frames(360 * (1 - open), (t) => openStub(stub, open + (1 - open) * t * t));
+			// what a pull left whole tears by itself, in the small jerks paper gives way in
+			const had = torn;
+			if (had < 1)
+				await frames(160 + 460 * (1 - had), (t) => {
+					const eased = t * t * (3 - 2 * t);
+					openStub(stub, had + (1 - had) * (0.65 * eased + (0.35 * Math.floor(eased * 10)) / 10));
+				});
 		}
 		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
 		rip();
@@ -3264,7 +3348,7 @@ const themes = [
 			navigator.vibrate?.(25);
 			// then it snaps off and tumbles away, and the ticket it leaves springs back from the pull
 			const [pullX, pullY] = stubPull;
-			const [x, up, turn, more] = upright.matches ? [40, 0, -8, -26] : [170, 70, 12, 46];
+			const [x, up, turn, more] = upright.matches ? [40, 0, -18, -20] : [170, 70, 26, 38];
 			await frames(600, (t) => {
 				stub.style.transform = `translate(${(pullX + x * t).toFixed(1)}px, ${(pullY - up * t + 430 * t * t).toFixed(1)}px) rotate(${(turn + more * t).toFixed(1)}deg)`;
 				stub.style.opacity = (1 - clamp((t - 0.55) / 0.45, 0, 1)).toFixed(2);
@@ -3659,8 +3743,10 @@ const themes = [
 		const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
 		// the click that ends a drag of the globe is not a tap
 		if (fly && performance.now() - fly.swallow < 400) return;
-		if (act === "tear") tearPass();
-		else if (act === "time") stepStudy(Number(target.closest<HTMLElement>("[data-step]")?.dataset.step ?? 0), event.detail > 0);
+		// nor is the click that ends a pull on the stub
+		if (act === "tear") {
+			if (performance.now() - stubLet > 400) tearPass();
+		} else if (act === "time") stepStudy(Number(target.closest<HTMLElement>("[data-step]")?.dataset.step ?? 0), event.detail > 0);
 		else if (act === "pass") openPass();
 		else if (act === "pass-close" || (!passEl.hidden && target.closest("#rnd-pass") && !target.closest(".rnd-pass-card"))) closePass();
 		// a tap on the ticket itself neither closes it nor draws again
@@ -6415,8 +6501,8 @@ const themes = [
 		cursor: grabbing;
 	}
 
-	/* a stub on its way off is no longer a button to find */
-	.rnd-pass :global(.rnd-pass-stub.rnd-pass-ripped:focus-visible) {
+	/* a stub in the hand, torn into or on its way off needs no ring to be found, and the ring would run along its teeth */
+	.rnd-pass :global(.rnd-pass-stub:is(.rnd-pass-held, .rnd-pass-nicked, .rnd-pass-ripped):focus-visible) {
 		outline: none;
 	}
 
@@ -6445,6 +6531,23 @@ const themes = [
 		line-height: 1.1;
 		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	.rnd-pass :global(.rnd-pass-teeth) {
+		position: absolute;
+		pointer-events: none;
+		clip-path: inset(0 0 calc((1 - var(--rnd-pass-torn, 0)) * 100%) 0);
+	}
+
+	.rnd-pass :global(.rnd-pass-teeth path) {
+		fill: #fff;
+	}
+
+	.rnd-pass :global(.rnd-pass-teeth path + path) {
+		fill: none;
+		stroke: #111;
+		stroke-width: 2.5;
+		stroke-linejoin: round;
 	}
 
 	.rnd-pass :global(.rnd-pass-back > *) {
@@ -6538,6 +6641,10 @@ const themes = [
 			border-left-style: solid;
 			border-top-style: dashed;
 			transform-origin: 100% 0;
+		}
+
+		.rnd-pass :global(.rnd-pass-teeth) {
+			clip-path: inset(0 calc((1 - var(--rnd-pass-torn, 0)) * 100%) 0 0);
 		}
 
 		.rnd-pass :global(.rnd-pass-tear) {
