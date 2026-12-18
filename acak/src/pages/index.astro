@@ -3198,6 +3198,7 @@ const themes = [
 	};
 	// one hole of the perforation giving way: a short dry click, a little higher than the one before
 	const pop = (hole: number) => noise(0.035, (t) => (1 - t) ** 3, 0.5, 1500 + 280 * hole);
+	const crease = () => noise(0.16, (t) => Math.sin(Math.PI * t) ** 2, 0.16, 800);
 	const rip = () => noise(0.22, (t, i) => (1 - t) ** 2 * (i % 90 < 45 ? 1 : 0.35), 0.25);
 
 	// clouds rush across the whole screen, right to left, as the ground falls away at take-off
@@ -3236,14 +3237,27 @@ const themes = [
 		passTorn = true;
 		const id = shuffleId;
 		stub.classList.add("rnd-pass-held", "rnd-pass-ripped");
-		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
 		passEl.querySelector(".rnd-pass-hint")?.remove();
 		passEl.querySelector(".rnd-pass-steps")?.setAttribute("inert", "");
+		if (!reducedMotion.matches && !holesOpen) {
+			// a ticket is creased before it is torn: the stub folds over along its perforation onto the ticket, swings
+			// back past flat and settles. A stub already pulled open is past that.
+			crease();
+			await frames(520, (t) => {
+				const back = (t - 0.42) / 0.58;
+				const fold = t < 0.42 ? Math.sin((Math.PI / 2) * (t / 0.42)) : t < 1 ? Math.cos(1.25 * Math.PI * back) * (1 - back) ** 1.2 : 0;
+				stub.style.transform = fold ? `perspective(1100px) ${upright.matches ? `rotateX(${(150 * fold).toFixed(1)}deg)` : `rotateY(${(-150 * fold).toFixed(1)}deg)`}` : "";
+				stub.style.filter = fold ? `brightness(${(1 - 0.1 * Math.sin(Math.min(Math.abs(fold) * 150, 180) * radians)).toFixed(3)})` : "";
+				// folded past upright it shows its blank back
+				stub.classList.toggle("rnd-pass-back", Math.abs(fold) * 150 > 90);
+			});
+		}
 		if (!reducedMotion.matches) {
 			// what a pull left shut opens first, faster as it goes
 			const open = holesOpen / holes;
 			if (open < 1) await frames(360 * (1 - open), (t) => openStub(stub, open + (1 - open) * t * t));
 		}
+		(stub.querySelector(".rnd-pass-tear") as HTMLElement).textContent = "Sudah disobek";
 		rip();
 		if (!reducedMotion.matches) {
 			clouds();
@@ -6401,6 +6415,11 @@ const themes = [
 		cursor: grabbing;
 	}
 
+	/* a stub on its way off is no longer a button to find */
+	.rnd-pass :global(.rnd-pass-stub.rnd-pass-ripped:focus-visible) {
+		outline: none;
+	}
+
 	.rnd-pass :global(.rnd-pass-tear) {
 		margin: 0 1.2rem;
 		font-size: 0.66rem;
@@ -6426,6 +6445,10 @@ const themes = [
 		line-height: 1.1;
 		white-space: nowrap;
 		pointer-events: none;
+	}
+
+	.rnd-pass :global(.rnd-pass-back > *) {
+		visibility: hidden;
 	}
 
 	/* the tag has said its piece once the stub is in hand, and would lie over a stub that swings down */
