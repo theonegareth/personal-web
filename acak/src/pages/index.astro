@@ -1567,18 +1567,6 @@ const themes = [
 		ctx.clearRect(0, 0, s.width, s.height);
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
-		if (s.lines > 0) {
-			ctx.globalAlpha = s.lines;
-			ctx.strokeStyle = s.ink;
-			ctx.lineWidth = clamp(radius * 0.02, 3, 6);
-			for (const [reach, half] of [[1.2, 0.55], [1.3, 0.34], [1.38, 0.13]])
-				for (const side of [0, Math.PI]) {
-					ctx.beginPath();
-					ctx.arc(cx, cy, radius * reach, side - half, side + half);
-					ctx.stroke();
-				}
-			ctx.globalAlpha = 1;
-		}
 		// the 180° meridian cuts Russia and the ice in two in the file; those cuts are not borders
 		const borders = () => {
 			ctx.beginPath();
@@ -1825,7 +1813,6 @@ const themes = [
 		drawn: number;
 		plane: number;
 		burst: number;
-		lines: number;
 		// busy: the draw is moving the globe; held: a finger is on it; loose: it was moved off the landed route
 		busy: boolean;
 		held: boolean;
@@ -2142,7 +2129,6 @@ const themes = [
 			drawn: f.drawn,
 			plane: f.plane,
 			burst: f.burst,
-			lines: f.lines,
 			landed: f.fase !== "menunggu" && f.fase !== "mencari",
 			names: f.radius > f.base * 1.5,
 		});
@@ -2358,7 +2344,7 @@ const themes = [
 		f.task.replaceChildren();
 		f.more.textContent = "";
 		f.sticker.hidden = true;
-		Object.assign(f, { final: "", home: undefined, flight: undefined, drawn: 0, plane: -1, burst: 0, lines: 0, busy: false, loose: false, glide: [0, 0], push: [0, 0], study: 0, dirty: true });
+		Object.assign(f, { final: "", home: undefined, flight: undefined, drawn: 0, plane: -1, burst: 0, busy: false, loose: false, glide: [0, 0], push: [0, 0], study: 0, dirty: true });
 		// back from a landing the globe is whole again and level, not tipped the way its dome was
 		if (!keep && f.base) {
 			f.radius = f.base;
@@ -2413,7 +2399,6 @@ const themes = [
 			drawn: 0,
 			plane: -1,
 			burst: 0,
-			lines: 0,
 			busy: false,
 			held: false,
 			loose: false,
@@ -2493,7 +2478,6 @@ const themes = [
 			f.push[0] = clamp(lat + f.push[0], -1.48, 1.48) - lat;
 			f.view = { lat: lat + f.push[0], lon: start.lon + (lon - start.lon) * e + f.push[1] };
 			f.radius = size + (f.base - size) * smooth(clamp(t / 0.25, 0, 1));
-			f.lines = still ? 0 : clamp(t / 0.08, 0, 1) * clamp(3.2 * (1 - t) ** 2, 0, 1);
 			strip.style.transform = `translateY(${(-count * e * lineEm).toFixed(3)}em)`;
 			if (Math.round(count * e) !== passed) {
 				passed = Math.round(count * e);
@@ -2510,7 +2494,6 @@ const themes = [
 		f.view = left;
 		f.glide = [0, 0];
 		f.push = [0, 0];
-		f.lines = 0;
 		nameFly(f, finals);
 		setFase(f, "mendarat");
 		thunk(f.main);
@@ -2633,7 +2616,6 @@ const themes = [
 				drawn: 1,
 				plane: -1,
 				burst: 0,
-				lines: 0,
 				landed: true,
 				names: false,
 			});
